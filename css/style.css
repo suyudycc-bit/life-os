@@ -2101,9 +2101,6 @@ dialog .rf-field textarea { width: 100%; resize: vertical; font-size: 16px; colo
 .update-bar .btn-primary { background: var(--on-tip); color: var(--tip); }
 
 /* ===== 佳句照片擷取文字 20261114（回饋 cfd1ead8）===== */
-.qb-ocr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -2px; }
-.qb-ocr select { width: auto; }
-.qb-ocr .sub { font-size: 13px; }
 
 /* ===== 年度手帳：已過的季收起、Future Log 已完成可隱藏 20261114 ===== */
 .yr-quarters { align-items: start; }
