@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202611242202';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202611242202';
+import { supabase } from './supabase.js?v=202612032207';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612032207';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -1221,7 +1221,21 @@ export function filterTasks(tasks, f, day = today()) {
       case 'nodate': return d == null;
       default: return true;
     }
-  }).sort(compareTasks);
+  }).sort(compareTasksByDate);
+}
+
+/**
+ * 任務管理的排序（20261203 回饋 9004921e：「任務排序應該要自動依照日期去排」）：
+ * 未完成在前 → 日期早的在前（沒日期最後）→ 同一天才看手動順序（sort_order）→ 星標 → 優先級；
+ * 已完成／放棄依完成時間新到舊。專案卡片、看板等其他地方仍用 compareTasks。
+ */
+export function compareTasksByDate(a, b) {
+  const oa = isOpen(a), ob = isOpen(b);
+  if (oa !== ob) return ob - oa;
+  if (!oa) return String(b.completed_at || '').localeCompare(String(a.completed_at || ''));
+  const da = taskDay(a) || '9999', db = taskDay(b) || '9999';
+  const ao = a.sort_order ?? Infinity, bo = b.sort_order ?? Infinity;
+  return da.localeCompare(db) || (ao === bo ? 0 : ao < bo ? -1 : 1) || (b.starred - a.starred) || (a.priority - b.priority);
 }
 
 /**
