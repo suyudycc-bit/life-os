@@ -2,10 +2,10 @@
 // 一列＝一歲、一格＝一週（data.lifeWeekOf）。每格的內容不另存，彙整那幾天的每日復盤（心情、里程碑、感恩、收獲）
 // 與完成的生活任務；未來的格子標出目標期限與 Future Log。生日存在登入帳號（data.getLifeSettings）。
 // 數字都由 data.lifeWeeksSummary 算，這裡只顯示。
-import * as data from '../data.js?v=202612032207';
-import { state } from '../store.js?v=202612032207';
-import { $, esc, toast } from '../ui.js?v=202612032207';
-import { today, formatShort } from '../dates.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { state } from '../store.js?v=202612041109';
+import { $, esc, toast } from '../ui.js?v=202612041109';
+import { today, formatShort } from '../dates.js?v=202612041109';
 
 const W = data.LIFE_WEEKS_PER_ROW;
 const range = (birth, k) => { const [a, w] = k.split('-').map(Number); return data.lifeWeekRange(birth, a, w); };
@@ -108,20 +108,20 @@ export function mountWeeks(root) {
     body.innerHTML = `
       <section class="card lw-banner ${cur.days ? 'ok' : ''}">
         ${cur.days
-          ? `<p>這週（${formatShort(curR.start)}–${formatShort(curR.end)}）寫了 <b>${cur.days}</b> 天復盤，這一格已經亮起來了。</p>`
-          : `<p>這週（${formatShort(curR.start)}–${formatShort(curR.end)}）還沒寫復盤。今天寫一句，這一格就會亮起來。</p>`}
-        <a class="btn-ghost" href="#/review/${today()}">${cur.days ? '去每日復盤' : '寫今天的復盤'}</a>
+          ? `<p>這週（${formatShort(curR.start)}–${formatShort(curR.end)}）寫了 <b>${cur.days}</b> 天日誌，這一格已經亮起來了。</p>`
+          : `<p>這週（${formatShort(curR.start)}–${formatShort(curR.end)}）還沒寫日誌。今天寫一句，這一格就會亮起來。</p>`}
+        <a class="btn-ghost" href="#/review/${today()}">${cur.days ? '去好時光日誌' : '寫今天的日誌'}</a>
       </section>
       <div class="stats stats-4 lw-stats">
         <div class="stat card"><div class="stat-label">今年</div><div class="stat-num">${now.age}<small>歲</small></div><div class="stat-note">人生第 ${(sum.lived + 1).toLocaleString()} 週</div></div>
         <div class="stat card"><div class="stat-label">已經走過</div><div class="stat-num">${pct}<small>%</small></div><div class="stat-note">以 ${years} 歲、每年 ${W} 週計</div></div>
         <div class="stat card"><div class="stat-label">還有大約</div><div class="stat-num">${sum.remaining.toLocaleString()}<small>週</small></div><div class="stat-note">不含這週</div></div>
-        <div class="stat card"><div class="stat-label">留下紀錄的週</div><div class="stat-num">${sum.logged}<small>週</small></div><div class="stat-note">有寫復盤或心情</div></div>
+        <div class="stat card"><div class="stat-label">留下紀錄的週</div><div class="stat-num">${sum.logged}<small>週</small></div><div class="stat-note">有寫日誌或心情</div></div>
       </div>
       <section class="card lw-card">
         <div class="lw-legend" aria-hidden="true">
           <span><i class="lw-c past"></i>過去、沒有紀錄</span>
-          <span><i class="lw-c wrote m4"></i>有寫復盤（顏色＝那週平均心情）</span>
+          <span><i class="lw-c wrote m4"></i>有寫日誌（顏色＝那週平均心情）</span>
           <span><i class="lw-c wrote"></i>有寫、沒填心情</span>
           <span><i class="lw-c now"></i>這週</span>
           <span><i class="lw-c future"></i>還沒到</span>
@@ -151,7 +151,7 @@ export function mountWeeks(root) {
       inner = '<p class="sub">這週沒有留下紀錄。</p>';
     } else {
       const facts = [
-        c.days ? `寫了 ${c.days} 天復盤` : '',
+        c.days ? `寫了 ${c.days} 天日誌` : '',
         c.mood != null ? `平均心情 ${c.mood}（${esc(data.MOOD_LEVELS[Math.round(c.mood)])}）` : '',
         c.done ? `完成 ${c.done} 件生活任務` : '',
       ].filter(Boolean).join('・');
@@ -161,7 +161,7 @@ export function mountWeeks(root) {
     return `<h2>${a} 歲・第 ${w + 1} 週</h2>
       <p class="sub">${fmtRange(r)}${a * W + w === sum.lived ? '・這週' : ''}</p>
       ${inner}
-      ${withLink && !isFuture ? `<p><a href="#/review/${r.end > today() ? today() : r.end}" class="lw-go">到這週的每日復盤 ›</a></p>` : ''}`;
+      ${withLink && !isFuture ? `<p><a href="#/review/${r.end > today() ? today() : r.end}" class="lw-go">到這週的好時光日誌 ›</a></p>` : ''}`;
   }
 
   function dialogEl() {
@@ -193,7 +193,7 @@ export function mountWeeks(root) {
       .map(([k]) => k)
       .filter((k) => range(settings.birth_date, k).start <= today())
       .sort((x, y) => { const [a1, w1] = x.split('-').map(Number); const [a2, w2] = y.split('-').map(Number); return a1 - a2 || w1 - w2; });
-    if (!pages.length) { toast('還沒有寫過復盤；寫了之後這裡會一週一頁。'); return; }
+    if (!pages.length) { toast('還沒有寫過日誌；寫了之後這裡會一週一頁。'); return; }
     let i = pages.length - 1;
     const dlg = dialogEl();
     const draw = () => {

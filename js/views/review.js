@@ -1,9 +1,9 @@
 // M5 每日復盤（Phase 3）：數字全讀 daily_summary 與當天 time_entries（唯讀）；只有文字欄是手寫存檔
 // 顯化規劃・階段一（20261108）：晚上多「里程碑／心想事成」「感恩」兩格；頁首顯示當天的今日身分與肯定語（和總覽同一筆 daily_reviews）
-import * as data from '../data.js?v=202612032207';
-import { state } from '../store.js?v=202612032207';
-import { $, esc, areaChip, linkify, foldList } from '../ui.js?v=202612032207';
-import { today, addDays, formatShort, formatHMS, formatSignedHMS } from '../dates.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { state } from '../store.js?v=202612041109';
+import { $, esc, areaChip, linkify, foldList } from '../ui.js?v=202612041109';
+import { today, addDays, formatShort, formatHMS, formatSignedHMS } from '../dates.js?v=202612041109';
 
 const CHART_CDN = 'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/auto/+esm';
 let chartLib = null;
@@ -35,7 +35,7 @@ export function mountReview(root) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(hp || '') && hp <= today()) ui.day = hp;
   root.innerHTML = `
     <header class="page-head cal-head">
-      <h1>每日復盤</h1>
+      <h1>好時光日誌</h1>
       <div class="cal-tools">
         <button class="btn-ghost" id="rv-prev" aria-label="前一天">‹</button>
         <input type="date" id="rv-date" aria-label="選擇日期">
@@ -72,13 +72,17 @@ export function mountReview(root) {
         </div></div>`).join('')}
     </section>
     <section class="card">
-      <div class="day-head"><h2>復盤筆記</h2><span class="sub" id="rv-save" role="status"></span></div>
+      <div class="day-head"><h2>這天的筆記</h2><span class="sub" id="rv-save" role="status"></span></div>
       <form id="rv-form" class="rv-form">
         ${FIELDS.map(([k, label, ph]) => `<label>${label}<textarea name="${k}" rows="4" placeholder="${ph}"></textarea></label>`).join('')}
       </form>
     </section>
+    <section class="card rv-energy-card" id="rv-energy-card" hidden>
+      <h2>投入與能量</h2>
+      <ul class="rv-energy" id="rv-energy"></ul>
+    </section>
     <section class="card">
-      <h2>歷史復盤</h2>
+      <h2>以前的日誌</h2>
       <ul class="rv-history" id="rv-history"></ul>
     </section>`;
 
@@ -112,7 +116,7 @@ export function mountReview(root) {
   async function openDigest(day) {
     const dlg = $('#digest-dialog');
     const wd = WEEKDAYS[new Date(`${day}T12:00:00+08:00`).getUTCDay()];
-    dlg.innerHTML = `<div class="digest"><h2>${formatShort(day)}（${wd}）復盤</h2><p class="sub">載入中…</p></div>`;
+    dlg.innerHTML = `<div class="digest"><h2>${formatShort(day)}（${wd}）好時光日誌</h2><p class="sub">載入中…</p></div>`;
     dlg.showModal();
     let review;
     let entries;
@@ -135,7 +139,7 @@ export function mountReview(root) {
       <p>${review?.[k]?.trim() ? linkify(review[k]) : '<span class="sub">（沒有寫）</span>'}</p></div>`;
     dlg.innerHTML = `
       <div class="digest">
-        <div class="day-head"><h2>${formatShort(day)}（${wd}）復盤</h2><span class="sub">當天計時 ${formatHMS(totalSec)}</span></div>
+        <div class="day-head"><h2>${formatShort(day)}（${wd}）好時光日誌</h2><span class="sub">當天計時 ${formatHMS(totalSec)}</span></div>
         <section><h3>進行中的任務 <span class="count">${open.length}</span></h3>
           <ul class="dg-list">${open.length ? open.map(taskLi).join('') : '<li class="sub">沒有</li>'}</ul></section>
         <section><h3>完成的任務 <span class="count">${done.length}</span></h3>
@@ -222,7 +226,7 @@ export function mountReview(root) {
         <b>${formatShort(r.review_date)}（${WEEKDAYS[new Date(`${r.review_date}T12:00:00+08:00`).getUTCDay()]}）</b>
         <span>${esc((data.REVIEW_NOTE_KEYS.map((k) => r[k]).find((v) => v?.trim()) || '').slice(0, 60))}</span>
       </button></li>`).join('')
-      : '<li class="empty">還沒有寫過復盤。寫下今天的收獲吧！</li>';
+      : '<li class="empty">還沒有寫過好時光日誌。寫下今天的收獲吧！</li>';
   }
 
   /** 讀這一天的彙總、計時與筆記 */
@@ -230,8 +234,9 @@ export function mountReview(root) {
     const seq = ++loadSeq;
     const day = ui.day;
     dateInput.value = day;
-    const [summary, allEntries, review] = await Promise.all([
+    const [summary, allEntries, review, energy] = await Promise.all([
       data.getDailySummary(day), data.listEntriesOn(day), data.getReview(day),
+      data.listEnergyLogs(day, day).catch(() => []), // 20261203 回饋 a4a9eff2：這天的投入與能量放進好時光日誌
     ]);
     const entries = allEntries.filter((e) => !state.areasById[e.area_id]?.on_board); // 只算生活的計時
     if (seq !== loadSeq) return; // 已切到別天
@@ -247,7 +252,20 @@ export function mountReview(root) {
     ui.mood = { mood: review?.mood ?? null, energy: review?.energy ?? null };
     renderMood();
     renderStats();
+    renderEnergy(energy);
     loadHistory();
+  }
+
+  /** 這天計時結束／完成任務時記的投入與能量（只讀；在那時跳出的小視窗記） */
+  function renderEnergy(rows) {
+    const life = rows.filter((r) => !state.areasById[r.area_id]?.on_board);
+    $('#rv-energy-card', root).hidden = !life.length;
+    $('#rv-energy', root).innerHTML = life.map((r) => {
+      const t = state.tasks.find((x) => x.id === r.task_id);
+      const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(r.created_at));
+      return `<li><span class="sub">${time}</span> ${esc(t?.title || '（沒有對應的任務）')}
+        ${r.engagement ? `<span class="chip-lite">${esc(data.ENGAGEMENT[r.engagement])}</span>` : ''}${r.energy ? `<span class="chip-lite e-${r.energy}">${esc(data.ENERGY[r.energy])}</span>` : ''}</li>`;
+    }).join('');
   }
 
   function renderStats() {

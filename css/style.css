@@ -2539,3 +2539,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .hl-add-extra { padding: 0 6px; font-size: 14px; line-height: 1.4; }
 .hl-slot-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .hl-slot-row input[type=time] { width: 8.5em; }
+/* 20261203 好時光日誌：這天的投入與能量（回饋 a4a9eff2） */
+.rv-energy { list-style: none; margin: 0; padding: 0; }
+.rv-energy li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.rv-energy li:first-child { border-top: 0; }
+.chip-lite { font-size: 12px; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; color: var(--sub); }
+.chip-lite.e-charge { color: var(--ink); border-color: var(--ink); }
+.cal-date-link { color: inherit; text-decoration: none; border-radius: 3px; padding: 0 3px; }
+.cal-date-link:hover, .cal-date-link:focus-visible { background: var(--hl); text-decoration: underline; }

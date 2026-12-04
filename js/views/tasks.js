@@ -1,11 +1,11 @@
 // M2 任務管理（Phase 1：建立、列表、篩選、星標、編輯、刪除、完成；計時於 Phase 2）
-import * as data from '../data.js?v=202612032207';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612032207';
-import { $, esc, toast, PRIORITY } from '../ui.js?v=202612032207';
-import { today } from '../dates.js?v=202612032207';
-import { taskItemHTML } from './task-item.js?v=202612032207';
-import { bindTaskList } from './task-actions.js?v=202612032207';
-import { openAreaDialog } from './area-dialog.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612041109';
+import { $, esc, toast, PRIORITY } from '../ui.js?v=202612041109';
+import { today } from '../dates.js?v=202612041109';
+import { taskItemHTML } from './task-item.js?v=202612041109';
+import { bindTaskList } from './task-actions.js?v=202612041109';
+import { openAreaDialog } from './area-dialog.js?v=202612041109';
 
 const ADD_AREA = '__add__';
 
