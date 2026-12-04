@@ -1,14 +1,14 @@
 // M3 日曆（Phase 3）：週／月視圖，任務直接讀 tasks（不另存事件），拖到別天會更新任務
-import * as data from '../data.js?v=202612032207';
-import { state, refreshTasks } from '../store.js?v=202612032207';
-import { $, esc, toast, areaChip, foldList } from '../ui.js?v=202612032207';
-import { today, addDays, weekStart, formatShort, formatTime } from '../dates.js?v=202612032207';
-import { taskItemHTML } from './task-item.js?v=202612032207';
-import { bindTaskList, openTaskEditor } from './task-actions.js?v=202612032207';
-import { openGoogleSyncDialog, openExternalEvent, extTime } from './google-sync.js?v=202612032207';
-import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612032207';
-import { bindHabitDays } from './habits.js?v=202612032207';
-import { mountHealthDay } from './health.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { state, refreshTasks } from '../store.js?v=202612041109';
+import { $, esc, toast, areaChip, foldList } from '../ui.js?v=202612041109';
+import { today, addDays, weekStart, formatShort, formatTime } from '../dates.js?v=202612041109';
+import { taskItemHTML } from './task-item.js?v=202612041109';
+import { bindTaskList, openTaskEditor } from './task-actions.js?v=202612041109';
+import { openGoogleSyncDialog, openExternalEvent, extTime } from './google-sync.js?v=202612041109';
+import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612041109';
+import { bindHabitDays } from './habits.js?v=202612041109';
+import { mountHealthDay } from './health.js?v=202612041109';
 
 const VIEW_KEY = 'lifeos-cal-view';
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
@@ -48,6 +48,7 @@ export function mountCalendar(root) {
     <section class="card">
       <div class="day-head">
         <h2 id="cal-day-title"></h2>
+        <a class="btn-ghost" id="cal-day-journal" href="#/review">打開這天的好時光日誌 ›</a>
       </div>
       <ul class="ext-list" id="cal-day-ext"></ul>
       <form id="cal-add" class="quick-add">
@@ -267,13 +268,16 @@ export function mountCalendar(root) {
           month && d.slice(0, 7) !== month ? 'is-other' : ''].join(' ');
         return `<div class="${cls}" data-day="${d}" tabindex="0" role="button"
             aria-label="${formatShort(d)}（週${WEEKDAYS[i % 7]}），${list.length} 件任務${exts.length ? `、${exts.length} 個會議` : ''}" aria-pressed="${d === ui.selected}">
-          <div class="cal-date">${ui.view === 'week' ? `<span class="wd-m">週${WEEKDAYS[i % 7]}</span>` : ''}${Number(d.slice(8))}${d === t ? '<span class="today-dot">今天</span>' : ''}</div>
+          <div class="cal-date">${ui.view === 'week' ? `<span class="wd-m">週${WEEKDAYS[i % 7]}</span>` : ''}${d <= t ? `<a class="cal-date-link" href="#/review/${d}" title="打開這天的好時光日誌">${Number(d.slice(8))}</a>` : Number(d.slice(8))}${d === t ? '<span class="today-dot">今天</span>' : ''}</div>
           <div class="cal-items">${extShown.map(extHTML).join('')}${shown.map(itemHTML).join('')}${more > 0 ? `<span class="cal-more">+${more} 件</span>` : ''}</div>
         </div>`;
       }).join('')}`;
 
     // 選定日期的當日安排
     const sel = ui.selected;
+    // 20261203 回饋 6beb81a3：點日期（或這個按鈕）直接進那天的好時光日誌；還沒到的日子沒有日誌
+    $('#cal-day-journal', root).hidden = sel > t;
+    $('#cal-day-journal', root).href = `#/review/${sel}`;
     $('#cal-day-title', root).textContent = `${formatShort(sel)}（週${WEEKDAYS[(new Date(`${sel}T12:00:00+08:00`).getUTCDay() + 6) % 7]}）的安排${sel === t ? '・今天' : ''}`;
     const qa = form.area_id;
     const keep = qa.value;

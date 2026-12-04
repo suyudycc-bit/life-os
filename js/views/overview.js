@@ -1,18 +1,18 @@
 // M1 總覽（Phase 1：今日完成率、今日待辦數、最重要 3 件事、今日待辦清單）
-import * as data from '../data.js?v=202612032207';
-import { state } from '../store.js?v=202612032207';
-import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612032207';
-import { refreshNotes, refreshTasks } from '../store.js?v=202612032207';
-import { habitRowHTML, bindHabitDays } from './habits.js?v=202612032207';
-import { openNoteDialog } from './notes.js?v=202612032207';
-import { openExternalEvent, extTime } from './google-sync.js?v=202612032207';
-import { today, formatShort, localDate, addDays } from '../dates.js?v=202612032207';
-import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612032207';
-import { taskItemHTML } from './task-item.js?v=202612032207';
-import { bindTaskList } from './task-actions.js?v=202612032207';
-import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612032207';
-import { saveInboxFilter } from './inbox.js?v=202612032207';
-import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { state } from '../store.js?v=202612041109';
+import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612041109';
+import { refreshNotes, refreshTasks } from '../store.js?v=202612041109';
+import { habitRowHTML, bindHabitDays } from './habits.js?v=202612041109';
+import { openNoteDialog } from './notes.js?v=202612041109';
+import { openExternalEvent, extTime } from './google-sync.js?v=202612041109';
+import { today, formatShort, localDate, addDays } from '../dates.js?v=202612041109';
+import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612041109';
+import { taskItemHTML } from './task-item.js?v=202612041109';
+import { bindTaskList } from './task-actions.js?v=202612041109';
+import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612041109';
+import { saveInboxFilter } from './inbox.js?v=202612041109';
+import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612041109';
 
 // 「第一次使用？」提示：這台裝置第一次打開（整個頁面載入期間都算），或還沒有任何任務時顯示；
 // 按 ✕ 後不再出現（記在這台裝置的瀏覽器）。在模組層讀一次，避免總覽重掛載時把「第一次」吃掉。
@@ -54,7 +54,7 @@ export function mountOverview(root) {
       </div>
     </section>
     <aside class="guide-tip" id="ov-guide-tip" hidden>
-      <span>第一次使用？<a href="#/guide">看使用說明</a>，跟著走一遍「建任務 → 計時 → 完成 → 看統計與復盤」。</span>
+      <span>第一次使用？<a href="#/guide">看使用說明</a>，跟著走一遍「建任務 → 計時 → 完成 → 看統計與好時光日誌」。</span>
       <button type="button" class="btn-ghost" id="ov-guide-close" aria-label="關閉使用說明提示">✕</button>
     </aside>
     <a class="ov-inbox" id="ov-inbox" href="#/inbox" hidden></a>
@@ -433,7 +433,7 @@ export function mountOverview(root) {
       const rows = await data.listReviewsSince(r.start);
       const wrote = rows.filter((x) => x.review_date <= day && data.REVIEW_NOTE_KEYS.some((k) => x[k]?.trim())).length;
       const n = now.age * data.LIFE_WEEKS_PER_ROW + now.week + 1;
-      el.textContent = `人生第 ${n.toLocaleString()} 週・${wrote ? `這週寫了 ${wrote} 天復盤` : '這週還沒寫復盤'} ›`;
+      el.textContent = `人生第 ${n.toLocaleString()} 週・${wrote ? `這週寫了 ${wrote} 天日誌` : '這週還沒寫日誌'} ›`;
       el.classList.toggle('warn', !wrote);
       el.hidden = false;
     } catch { el.hidden = true; }

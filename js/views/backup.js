@@ -1,10 +1,10 @@
 // M8 數據與備份（Phase 5）：匯出全部資料為 JSON；匯入前顯示筆數並二次確認，只新增、不覆蓋
-import * as data from '../data.js?v=202612032207';
-import { reloadAll } from '../store.js?v=202612032207';
-import { $, esc, toast, confirmDialog } from '../ui.js?v=202612032207';
-import { isMock } from '../supabase.js?v=202612032207';
-import { state } from '../store.js?v=202612032207';
-import { today } from '../dates.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { reloadAll } from '../store.js?v=202612041109';
+import { $, esc, toast, confirmDialog } from '../ui.js?v=202612041109';
+import { isMock } from '../supabase.js?v=202612041109';
+import { state } from '../store.js?v=202612041109';
+import { today } from '../dates.js?v=202612041109';
 
 const LAST_EXPORT_KEY = 'lifeos-last-export';
 
@@ -25,8 +25,8 @@ export function mountBackup(root) {
     <div class="grid-2">
       <section class="card">
         <h2>匯出</h2>
-        <p class="sub">下載一個 JSON 檔，包含領域、任務、專案、目標、計時、復盤、靈感、習慣等全部資料。</p>
-        <p class="bk-private" role="note">🔒 備份檔沒有加密，含聯絡人、日記與復盤、內在整理、工作備註等私人內容：請存在只有自己能開的地方，不要傳給別人或上傳到公開位置。</p>
+        <p class="sub">下載一個 JSON 檔，包含領域、任務、專案、目標、計時、好時光日誌、靈感、習慣等全部資料。</p>
+        <p class="bk-private" role="note">🔒 備份檔沒有加密，含聯絡人、好時光日誌、內在整理、工作備註等私人內容：請存在只有自己能開的地方，不要傳給別人或上傳到公開位置。</p>
         <div class="dialog-actions bk-actions"><button class="btn-primary" id="bk-export">下載備份</button></div>
         <p class="sub" id="bk-last">${last ? `這台裝置上次匯出：${esc(last)}` : '這台裝置還沒匯出過。'}</p>
       </section>

@@ -1,8 +1,8 @@
 // AI 連接授權頁（20261118，docs/16-ai-agent-plan.md）：Claude 等 MCP 用戶端要連 Life OS 時，Supabase Auth 會轉到這頁並帶 authorization_id。
 // 使用者用 Life OS 帳號登入後，看清楚是哪個用戶端、要什麼，再按「允許」或「拒絕」；結果交給 Supabase，Supabase 給出轉回用戶端的網址。
-import './frame-guard.js?v=202612032207';
-import { supabase } from './supabase.js?v=202612032207';
-import { esc } from './ui.js?v=202612032207';
+import './frame-guard.js?v=202612041109';
+import { supabase } from './supabase.js?v=202612041109';
+import { esc } from './ui.js?v=202612041109';
 
 const box = document.getElementById('consent');
 const id = new URLSearchParams(location.search).get('authorization_id');
@@ -45,7 +45,7 @@ async function run() {
     <div class="consent-box">
       <p><b>它可以：</b></p>
       <ul>
-        <li>讀取你的任務、每日復盤、內在整理、專案目標、習慣、飲食與保健、收藏（靈感、待看清單、書影單、佳句、工具）。</li>
+        <li>讀取你的任務、好時光日誌、內在整理、專案目標、習慣、飲食與保健、收藏（靈感、待看清單、書影單、佳句、工具）。</li>
         <li>新增任務（標題前會加「AI｜」）、寫 AI 洞察。</li>
       </ul>
       <p><b>它拿不到：</b>跟進對象與聯絡紀錄、回饋、Google 會議、Google 日曆私密網址；任務說明與進度紀錄、書影單心得也不給。所有文字裡的 Email、電話、LINE ID、社群帳號都會先換成「［已隱藏］」。（登入憑證本身帶有你的帳號 Email，只用來識別是你，工具不會再提供。）</p>

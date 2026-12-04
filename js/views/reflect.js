@@ -1,10 +1,10 @@
 // 內在整理（顯化規劃・階段三，20261108）：轉念／釋放／我允許三種便籤，共用 reflections 表。
 // 資料不在 store，這頁自己讀；儲存、篩選、統計、轉任務都在 data.js「內在整理 20261108」，這裡只負責畫面。
-import * as data from '../data.js?v=202612032207';
-import { state, refreshTasks } from '../store.js?v=202612032207';
-import { $, esc, toast, confirmDialog } from '../ui.js?v=202612032207';
-import { openTaskEditor } from './task-actions.js?v=202612032207';
-import { today } from '../dates.js?v=202612032207';
+import * as data from '../data.js?v=202612041109';
+import { state, refreshTasks } from '../store.js?v=202612041109';
+import { $, esc, toast, confirmDialog } from '../ui.js?v=202612041109';
+import { openTaskEditor } from './task-actions.js?v=202612041109';
+import { today } from '../dates.js?v=202612041109';
 
 const FILTER_KEY = 'lifeos-reflect-filter';
 const KIND_HINT = {
@@ -186,7 +186,7 @@ export function mountReflect(root) {
             <p class="sub rf-scale-note">0 平靜～10 最強烈</p>
           </div>
           ${fieldsHTML(r, FORMS.release3)}
-          <fieldset class="rf-group"><legend>順便記下這天的心情？（可不選；和每日復盤、年度手帳同一份）</legend>
+          <fieldset class="rf-group"><legend>順便記下這天的心情？（可不選；和好時光日誌、年度手帳同一份）</legend>
             <div class="mood-pick" id="rf-mood">${[1, 2, 3, 4, 5].map((v) =>
               `<button type="button" data-v="${v}" aria-pressed="false" title="${v} ${data.MOOD_LEVELS[v]}"><i class="sw m${v}" aria-hidden="true"></i>${v}<span class="mood-word"> ${data.MOOD_LEVELS[v]}</span></button>`).join('')}</div>
           </fieldset>`
