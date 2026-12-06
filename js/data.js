@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612041109';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612041109';
+import { supabase } from './supabase.js?v=202612061757';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612061757';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -3194,6 +3194,44 @@ export async function inboxToTool(it, fields = {}) {
   const saved = await saveTool({ kind: 'saved', status: 'want', ...fields, url: fields.url || it.url || null });
   await setInboxDone(it.id, true);
   return saved;
+}
+
+// ===== 釐清（《搞定》模式，20261206 回饋 0166a571；規劃見 docs/17-gtd-plan.md）=====
+// 收件匣一次一件地決定去處。只用現有的表：轉過去後原本那則標成已處理，不另存關聯。
+
+/** 一則收件匣的顯示名稱（標題 → 內容第一行 → 網域） */
+export function inboxTitleOf(it, max = 120) {
+  const host = it.url ? it.url.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0] : '';
+  return (it.title?.trim() || (it.body || '').split('\n').find((l) => l.trim())?.trim() || host || '').slice(0, max);
+}
+/** 釐清的順序：還沒處理的，先存進來的先處理（《搞定》：依序、不跳著挑） */
+export function clarifyQueue(items) {
+  return items.filter((it) => !it.done_at).sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+/** 收件匣 → 想做清單（將來／也許）：網址和內容放進備註 */
+export async function inboxToBucket(it, { title, category } = {}) {
+  const t = (title ?? inboxTitleOf(it)).trim();
+  const note = [it.body && it.body.trim() !== t ? it.body.trim() : '', it.url || ''].filter(Boolean).join('\n');
+  const saved = await saveBucket({ title: t, category: category ?? it.category, area_id: it.area_id, note });
+  await setInboxDone(it.id, true);
+  return saved;
+}
+/**
+ * 收件匣 → 專案（好幾步才做得完）：建專案＋第一件任務（就是專案的「下一步」，nextStepOf 自動抓到）。
+ * 任務建立失敗時刪掉剛建的專案，不留半套；網址放任務的相關連結，內容放專案說明。
+ */
+export async function inboxToProject(it, { name, area_id, first_step, due_date = null }, existingTasks = []) {
+  if (!first_step?.trim()) throw new Error('請寫第一步要做什麼');
+  const project = await saveProject({ name, area_id, notes: [it.body?.trim() !== name?.trim() ? it.body : '', it.url || ''].filter(Boolean).join('\n') });
+  let task;
+  try {
+    task = await createTask({ title: first_step, area_id, project_id: project.id, due_date: due_date || null, links: it.url ? [it.url] : [] }, existingTasks);
+  } catch (e) {
+    await supabase.from('projects').delete().eq('id', project.id);
+    throw e;
+  }
+  await setInboxDone(it.id, true);
+  return { project, task };
 }
 
 // ===== 飲食與保健 20261116（來自回饋 ec337946；migration 20261116_health.sql）=====
