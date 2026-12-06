@@ -1520,6 +1520,28 @@ a.ib-text:hover { text-decoration: underline; }
 .ib-help ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .ib-help p { margin: 0; }
 .ib-code { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 12.5px; }
+/* 釐清（20261206，《搞定》）：一次一張便條，下面是一個問題和幾個大按鈕 */
+.ib-head-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ib-clarify { width: min(520px, calc(100vw - 32px)); }
+.ibc-wrap, .ibc-done { display: flex; flex-direction: column; gap: 12px; }
+.ibc-done p { margin: 0; }
+.ibc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ibc-head h2 { margin: 0; }
+.ibc-item { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--hl); }
+.ibc-item p { margin: 0; }
+.ibc-title { font-weight: 700; overflow-wrap: anywhere; }
+.ibc-body { margin-top: 4px !important; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8.5em; overflow: auto; }
+.ibc-item .ib-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: var(--sub); }
+.ibc-step h3 { margin: 0 0 8px; font-size: 17px; }
+.ibc-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.ibc-choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-hi); color: var(--ink); cursor: pointer;
+}
+.ibc-choice:hover, .ibc-choice:focus-visible { border-color: var(--ink); }
+.ibc-choice span { font-size: 13px; color: var(--sub); }
+.ibc-step .dialog-actions { margin-top: 8px; }
+.ibc-foot { display: flex; justify-content: space-between; border-top: 1px dashed var(--line); padding-top: 8px; }
 /* 總覽的收件匣提醒：一條夾在頁首下的便條 */
 .ov-inbox {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 8px 12px;

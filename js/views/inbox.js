@@ -1,10 +1,10 @@
 // 收件匣（20261106 使用回饋 S1–S3）：從手機分享進來、想研究卻還沒打開看的連結與文字。
 // 資料在 inbox_items（不在 store，這頁自己讀）；來源判斷、拆網址、「放很久」都在 data.js。
 // 從 iPhone 分享進來：iOS「捷徑」打開 #/inbox/share?text=<URL 編碼的分享內容>（安裝說明見 docs/12-ios-share-shortcut.md）。
-import * as data from '../data.js?v=202612041109';
-import { state, refreshNotes, refreshTasks } from '../store.js?v=202612041109';
-import { $, esc, toast, confirmDialog, linkLabel, safeHref } from '../ui.js?v=202612041109';
-import { openToolDialog } from './tools.js?v=202612041109';
+import * as data from '../data.js?v=202612061757';
+import { state, refreshNotes, refreshTasks, refreshProjects } from '../store.js?v=202612061757';
+import { $, esc, toast, confirmDialog, linkLabel, safeHref } from '../ui.js?v=202612061757';
+import { openToolDialog } from './tools.js?v=202612061757';
 
 const FILTER_KEY = 'lifeos-inbox-filter';
 const PENDING_KEY = 'lifeos-inbox-share'; // 未登入時先記住分享（sessionStorage），登入後繼續
@@ -82,7 +82,10 @@ export function mountInbox(root) {
   root.innerHTML = `
     <header class="page-head ib-head">
       <div><h1>待看清單</h1><p class="sub" id="ib-count">讀取中…</p></div>
-      <button type="button" class="btn-ghost ib-help-btn" id="ib-help">如何從手機分享進來</button>
+      <div class="ib-head-acts">
+        <button type="button" class="btn-primary" id="ib-clarify-btn" hidden>開始釐清</button>
+        <button type="button" class="btn-ghost ib-help-btn" id="ib-help">如何從手機分享進來</button>
+      </div>
     </header>
     <section class="card ib-page">
       <form id="ib-add" class="ib-add">
@@ -128,6 +131,7 @@ export function mountInbox(root) {
   });
 
   $('#ib-help', root).onclick = openHelp;
+  $('#ib-clarify-btn', root).onclick = () => openClarify();
 
   $('#ib-tabs', root).addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');
@@ -246,13 +250,9 @@ export function mountInbox(root) {
 
   /** 轉成靈感：標題／內容／網址帶入，轉完標成已處理 */
   async function toNote(it) {
-    const title = (it.title || (it.body || '').split('\n')[0] || (it.url ? linkLabel(it.url) : '')).slice(0, 120);
-    const body = [it.body && it.body !== title ? it.body : '', it.url || ''].filter(Boolean).join('\n\n');
-    const tags = ['收件匣', it.category].filter(Boolean).join(',');
-    await data.saveNote({ title, body, area_id: it.area_id, tags });
-    await data.setInboxDone(it.id, true);
+    await noteFrom(it);
     changed();
-    await Promise.all([refreshNotes(), load()]);
+    await load();
     toast('已轉成靈感，並標成處理完');
   }
 
@@ -292,6 +292,160 @@ export function mountInbox(root) {
       } catch (err) { toast(err.message, true); }
     };
     dlg.showModal();
+  }
+
+  /**
+   * 釐清（《搞定》，20261206 回饋 0166a571，docs/17）：還沒處理的一次一則，先存的先處理。
+   * 問「需要行動嗎？」→「兩分鐘內做得完嗎？」→「一件事還是好幾步？」，每個去處都用現有的表；
+   * 處理完那則標成已處理（done_at），所以中途離開、下次再按會從還沒處理的那則繼續，不另存進度。
+   */
+  function openClarify() {
+    let dlg = $('#ib-clarify');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'ib-clarify';
+      dlg.className = 'ib-dialog ib-clarify';
+      document.body.append(dlg);
+    }
+    const skipped = new Set(); // 這一輪按「先跳過」的（只在這次打開期間）
+    let total = data.clarifyQueue(items).length;
+    let handled = 0;
+    let step = 'action';
+    let cur = null;
+    const life = () => state.areas.filter((a) => !a.on_board);
+    const areaOpts = (sel) => `<option value="">請選擇領域</option>${state.areas.map((a) =>
+      `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}${a.on_board ? '（工作看板）' : ''}</option>`).join('')}`;
+    const defArea = () => cur.area_id || life()[0]?.id || '';
+
+    const finish = async (msg) => {
+      handled++;
+      changed();
+      await load();
+      toast(msg);
+      step = 'action';
+      show();
+    };
+    const run = async (btn, fn) => {
+      if (btn) btn.disabled = true;
+      try { await fn(); } catch (err) { if (btn) btn.disabled = false; toast(err.message, true); }
+    };
+
+    function cardHTML(it) {
+      const href = safeHref(it.url);
+      const age = data.inboxAgeDays(it);
+      return `<div class="ibc-item">
+        <p class="ibc-title">${esc(data.inboxTitleOf(it, 200) || '（空白）')}</p>
+        ${it.body && it.body.trim() !== data.inboxTitleOf(it, 200) ? `<p class="ibc-body">${esc(it.body)}</p>` : ''}
+        <p class="ib-meta">${href ? `<a class="ib-domain" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(linkLabel(it.url))} ↗</a>` : ''}
+          <span class="ib-age">${age === 0 ? '今天存入' : `存入 ${age} 天`}</span></p>
+      </div>`;
+    }
+
+    function stepHTML() {
+      const title = esc(data.inboxTitleOf(cur));
+      const choice = (k, label, sub = '') => `<button type="button" class="ibc-choice" data-go="${k}"><b>${label}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
+      const back = (to) => `<button type="button" class="btn-ghost" data-go="${to}">‹ 上一步</button>`;
+      switch (step) {
+        case 'action': return `<h3>需要你做什麼事嗎？</h3><div class="ibc-choices">
+          ${choice('yes', '需要')}${choice('no', '不需要', '留著參考、以後再說，或丟掉')}</div>`;
+        case 'no': return `<h3>那要放哪裡？</h3><div class="ibc-choices">
+          ${choice('note', '留作參考', '轉成靈感')}${choice('bucket', '將來／也許', '放進想做清單')}
+          ${choice('tool', '是個工具', '存到工具箱')}${choice('seen', '看過就好', '標成已處理')}
+          ${choice('trash', '丟掉', '移到垃圾桶，30 天內可還原')}</div><div class="dialog-actions">${back('action')}</div>`;
+        case 'yes': return `<h3>兩分鐘內做得完嗎？</h3><div class="ibc-choices">
+          ${choice('two', '做得完', '現在就做')}${choice('more', '做不完')}</div><div class="dialog-actions">${back('action')}</div>`;
+        case 'two': return `<h3>現在就去做，做完回來按「做完了」</h3>
+          <div class="dialog-actions">${back('yes')}<button type="button" class="btn-primary" data-go="two-done">做完了</button></div>`;
+        case 'more': return `<h3>是一件事，還是好幾步？</h3><div class="ibc-choices">
+          ${choice('task', '一件事', '變成一件任務')}${choice('project', '好幾步', '變成專案，先寫第一步')}</div><div class="dialog-actions">${back('yes')}</div>`;
+        case 'bucket': return `<form data-form="bucket"><label>想做的事<input name="title" required maxlength="200" value="${title}"></label>
+          <div class="dialog-actions">${back('no')}<button class="btn-primary">放進想做清單</button></div></form>`;
+        case 'task': return `<form data-form="task"><label>任務名稱<input name="title" required maxlength="200" value="${title}"></label>
+          <label>領域<select name="area_id" required>${areaOpts(defArea())}</select></label>
+          <label>到期日（可不填）<input type="date" name="due_date"></label>
+          <div class="dialog-actions">${back('more')}<button class="btn-primary">建立任務</button></div></form>`;
+        case 'project': return `<form data-form="project"><label>專案名稱<input name="name" required maxlength="200" value="${title}"></label>
+          <label>領域<select name="area_id" required>${areaOpts(defArea())}</select></label>
+          <label>第一步要做什麼<input name="first_step" required maxlength="200" placeholder="越小越好，例如：查三個方案"></label>
+          <label>第一步的到期日（可不填）<input type="date" name="due_date"></label>
+          <div class="dialog-actions">${back('more')}<button class="btn-primary">建立專案</button></div></form>`;
+        default: return '';
+      }
+    }
+
+    function show() {
+      const queue = data.clarifyQueue(items).filter((it) => !skipped.has(it.id));
+      cur = queue[0] || null;
+      total = Math.max(total, handled + queue.length + skipped.size);
+      if (!cur) {
+        dlg.innerHTML = `<div class="ibc-done"><h2>收件匣清空了 ✓</h2>
+          <p>這次處理了 ${handled} 則${skipped.size ? `，跳過 ${skipped.size} 則（還在收件匣）` : ''}。</p>
+          <div class="dialog-actions"><button type="button" class="btn-primary" data-close>好</button></div></div>`;
+        return;
+      }
+      dlg.innerHTML = `<div class="ibc-wrap">
+        <header class="ibc-head"><h2>釐清</h2><span class="sub">第 ${handled + skipped.size + 1}／${total} 則</span></header>
+        ${cardHTML(cur)}
+        <div class="ibc-step">${stepHTML()}</div>
+        <div class="ibc-foot"><button type="button" class="btn-ghost" data-skip>先跳過</button><button type="button" class="btn-ghost" data-close>結束</button></div>
+      </div>`;
+      $('.ibc-step input:not([type=date]), .ibc-step .ibc-choice', dlg)?.focus();
+    }
+
+    dlg.onclick = async (e) => {
+      if (e.target.closest('[data-close]')) { dlg.close(); return; }
+      if (e.target.closest('[data-skip]')) { skipped.add(cur.id); step = 'action'; show(); return; }
+      const go = e.target.closest('[data-go]');
+      if (!go || !cur) return;
+      const it = cur;
+      const k = go.dataset.go;
+      if (k === 'note') return run(go, async () => { await noteFrom(it); await finish('已轉成靈感'); });
+      if (k === 'seen' || k === 'two-done') return run(go, async () => { await data.setInboxDone(it.id, true); await finish(k === 'seen' ? '已標成處理完' : '做完了 ✓'); });
+      if (k === 'trash') return run(go, async () => { await data.deleteInboxItem(it.id); await finish('已移到垃圾桶'); });
+      if (k === 'tool') {
+        openToolDialog(null, { kind: 'saved', status: 'want', name: data.inboxTitleOf(it), url: it.url || '', description: it.body && it.body !== data.inboxTitleOf(it) ? it.body : '', category: it.category || '',
+          save: (fields) => data.inboxToTool(it, fields) }, () => finish('已存到工具箱'), tools, items);
+        return;
+      }
+      step = k;
+      show();
+    };
+    dlg.onsubmit = (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const fd = new FormData(f);
+      const btn = $('.btn-primary', f);
+      const it = cur;
+      if (f.dataset.form === 'bucket') return run(btn, async () => { await data.inboxToBucket(it, { title: fd.get('title') }); await finish('已放進想做清單'); });
+      if (f.dataset.form === 'task') {
+        return run(btn, async () => {
+          await data.createTask({ title: fd.get('title'), area_id: fd.get('area_id'), due_date: fd.get('due_date') || null,
+            notes: it.body && it.body !== fd.get('title') ? it.body : null, links: it.url ? [it.url] : [] }, state.tasks);
+          await data.setInboxDone(it.id, true);
+          await refreshTasks();
+          await finish(state.areasById[fd.get('area_id')]?.on_board ? '已建立任務（在工作看板）' : '已建立任務');
+        });
+      }
+      if (f.dataset.form === 'project') {
+        return run(btn, async () => {
+          await data.inboxToProject(it, { name: fd.get('name'), area_id: fd.get('area_id'), first_step: fd.get('first_step'), due_date: fd.get('due_date') }, state.tasks);
+          await refreshProjects();
+          await finish('已建立專案，第一步就是它的下一步');
+        });
+      }
+    };
+    show();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  /** 轉成靈感的內容（列表按鈕與釐清共用） */
+  async function noteFrom(it) {
+    const title = data.inboxTitleOf(it);
+    const body = [it.body && it.body !== title ? it.body : '', it.url || ''].filter(Boolean).join('\n\n');
+    const tags = ['收件匣', it.category].filter(Boolean).join(',');
+    await data.saveNote({ title, body, area_id: it.area_id, tags });
+    await data.setInboxDone(it.id, true);
+    await refreshNotes();
   }
 
   function openHelp() {
@@ -378,6 +532,10 @@ export function mountInbox(root) {
     for (const it of items) counts[data.inboxTabOf(it)]++;
     $('#ib-count', root).textContent = !loaded ? '讀取中…'
       : `未看 ${counts.unread} 則・已點開 ${counts.opened} 則${stale.length ? `・其中 ${stale.length} 則放超過 ${data.INBOX_STALE_DAYS} 天沒點開` : ''}`;
+    const pending = counts.unread + counts.opened;
+    const cb = $('#ib-clarify-btn', root);
+    cb.hidden = !loaded || !pending;
+    cb.textContent = `開始釐清（${pending}）`;
     $('#ib-tabs', root).innerHTML = Object.entries(TABS).map(([k, label]) =>
       `<button type="button" data-v="${k}" aria-pressed="${ui.tab === k}">${label} <small>${counts[k]}</small></button>`).join('');
 

@@ -1,9 +1,9 @@
 // 佳句本（20261112，來自回饋 8cd19a58）：記錄佳句，可掛書影單的一本；勾「放進每日一句」的會和內建句子混合出現在總覽。
 // 資料在 quotes（不在 store，這頁自己讀）；存取都在 data.js「佳句本」段，混合規則在 quotes.js。
 // 網址 #/quotes/<書影單 id> 會直接篩出那一本的佳句（書影單卡片的「佳句 n」連到這裡）。
-import * as data from '../data.js?v=202612041109';
-import { $, esc, toast, confirmDialog } from '../ui.js?v=202612041109';
-import { formatShort, localDate } from '../dates.js?v=202612041109';
+import * as data from '../data.js?v=202612061757';
+import { $, esc, toast, confirmDialog } from '../ui.js?v=202612061757';
+import { formatShort, localDate } from '../dates.js?v=202612061757';
 
 const MEDIA_KIND = { book: '書', movie: '電影', tv: '影集', podcast: 'Podcast', course: '課程' };
 
