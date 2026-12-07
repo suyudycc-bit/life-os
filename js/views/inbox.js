@@ -1,10 +1,11 @@
 // 收件匣（20261106 使用回饋 S1–S3）：從手機分享進來、想研究卻還沒打開看的連結與文字。
 // 資料在 inbox_items（不在 store，這頁自己讀）；來源判斷、拆網址、「放很久」都在 data.js。
 // 從 iPhone 分享進來：iOS「捷徑」打開 #/inbox/share?text=<URL 編碼的分享內容>（安裝說明見 docs/12-ios-share-shortcut.md）。
-import * as data from '../data.js?v=202612080004';
-import { state, refreshNotes, refreshTasks, refreshProjects } from '../store.js?v=202612080004';
-import { $, esc, toast, confirmDialog, linkLabel, safeHref } from '../ui.js?v=202612080004';
-import { openToolDialog } from './tools.js?v=202612080004';
+import * as data from '../data.js?v=202612080011';
+import { today, addDays } from '../dates.js?v=202612080011';
+import { state, refreshNotes, refreshTasks, refreshProjects } from '../store.js?v=202612080011';
+import { $, esc, toast, confirmDialog, linkLabel, safeHref } from '../ui.js?v=202612080011';
+import { openToolDialog } from './tools.js?v=202612080011';
 
 const FILTER_KEY = 'lifeos-inbox-filter';
 const PENDING_KEY = 'lifeos-inbox-share'; // 未登入時先記住分享（sessionStorage），登入後繼續
@@ -357,13 +358,19 @@ export function mountInbox(root) {
         case 'two': return `<h3>現在就去做，做完回來按「做完了」</h3>
           <div class="dialog-actions">${back('yes')}<button type="button" class="btn-primary" data-go="two-done">做完了</button></div>`;
         case 'more': return `<h3>是一件事，還是好幾步？</h3><div class="ibc-choices">
-          ${choice('task', '一件事', '變成一件任務')}${choice('project', '好幾步', '變成專案，先寫第一步')}</div><div class="dialog-actions">${back('yes')}</div>`;
+          ${choice('task', '一件事', '變成一件任務')}${choice('project', '好幾步', '變成專案，先寫第一步')}
+          ${choice('wait', '交給別人', '變成等待中的任務，到期日＝什麼時候追')}</div><div class="dialog-actions">${back('yes')}</div>`;
         case 'bucket': return `<form data-form="bucket"><label>想做的事<input name="title" required maxlength="200" value="${title}"></label>
           <div class="dialog-actions">${back('no')}<button class="btn-primary">放進想做清單</button></div></form>`;
         case 'task': return `<form data-form="task"><label>任務名稱<input name="title" required maxlength="200" value="${title}"></label>
           <label>領域<select name="area_id" required>${areaOpts(defArea())}</select></label>
           <label>到期日（可不填）<input type="date" name="due_date"></label>
           <div class="dialog-actions">${back('more')}<button class="btn-primary">建立任務</button></div></form>`;
+        case 'wait': return `<form data-form="wait"><label>任務名稱<input name="title" required maxlength="200" value="${title}"></label>
+          <label>在等誰／等什麼<input name="waiting_on" maxlength="100" placeholder="可留白"></label>
+          <label>領域<select name="area_id" required>${areaOpts(defArea())}</select></label>
+          <label>什麼時候追<input type="date" name="due_date" value="${addDays(today(), 3)}"></label>
+          <div class="dialog-actions">${back('more')}<button class="btn-primary">建立等待中的任務</button></div></form>`;
         case 'project': return `<form data-form="project"><label>專案名稱<input name="name" required maxlength="200" value="${title}"></label>
           <label>領域<select name="area_id" required>${areaOpts(defArea())}</select></label>
           <label>第一步要做什麼<input name="first_step" required maxlength="200" placeholder="越小越好，例如：查三個方案"></label>
@@ -424,6 +431,16 @@ export function mountInbox(root) {
           await data.setInboxDone(it.id, true);
           await refreshTasks();
           await finish(state.areasById[fd.get('area_id')]?.on_board ? '已建立任務（在工作看板）' : '已建立任務');
+        });
+      }
+      if (f.dataset.form === 'wait') {
+        return run(btn, async () => {
+          await data.createTask({ title: fd.get('title'), area_id: fd.get('area_id'), due_date: fd.get('due_date') || null,
+            waiting_since: today(), waiting_on: (fd.get('waiting_on') || '').trim() || null,
+            notes: it.body && it.body !== fd.get('title') ? it.body : null, links: it.url ? [it.url] : [] }, state.tasks);
+          await data.setInboxDone(it.id, true);
+          await refreshTasks();
+          await finish('已建立等待中的任務');
         });
       }
       if (f.dataset.form === 'project') {

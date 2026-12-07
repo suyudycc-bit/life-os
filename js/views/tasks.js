@@ -1,11 +1,11 @@
 // M2 任務管理（Phase 1：建立、列表、篩選、星標、編輯、刪除、完成；計時於 Phase 2）
-import * as data from '../data.js?v=202612080004';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612080004';
-import { $, esc, toast, PRIORITY } from '../ui.js?v=202612080004';
-import { today } from '../dates.js?v=202612080004';
-import { taskItemHTML } from './task-item.js?v=202612080004';
-import { bindTaskList } from './task-actions.js?v=202612080004';
-import { openAreaDialog } from './area-dialog.js?v=202612080004';
+import * as data from '../data.js?v=202612080011';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612080011';
+import { $, esc, toast, PRIORITY } from '../ui.js?v=202612080011';
+import { today } from '../dates.js?v=202612080011';
+import { taskItemHTML } from './task-item.js?v=202612080011';
+import { bindTaskList } from './task-actions.js?v=202612080011';
+import { openAreaDialog } from './area-dialog.js?v=202612080011';
 
 const ADD_AREA = '__add__';
 
@@ -13,7 +13,17 @@ const FILTER_KEY = 'lifeos-task-filter';
 const filter = { range: 'all', areaId: '', projectId: '', priority: '', showDone: false, group: true, q: '' };
 try { Object.assign(filter, JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'), { q: '' }); } catch { /* 忽略 */ }
 
+/** 從別的頁面帶著篩選進來（例如總覽「所有等待中」）：#/tasks/waiting */
+function rangeFromHash() {
+  const r = location.hash.split('/')[2];
+  if (r && data.RANGES[r]) {
+    filter.range = r;
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify({ ...filter, q: '' })); } catch { /* 忽略 */ }
+  }
+}
+
 export function mountTasks(root) {
+  rangeFromHash();
   root.innerHTML = `
     <header class="page-head"><h1>任務管理</h1></header>
     <section class="card">
