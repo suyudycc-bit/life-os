@@ -1,5 +1,5 @@
 // 共用 UI 小工具
-import { formatHMS } from './dates.js?v=202612061757';
+import { formatHMS } from './dates.js?v=202612080004';
 export const $ = (sel, root = document) => root.querySelector(sel);
 
 export function esc(s) {

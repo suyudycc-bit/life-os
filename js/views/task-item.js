@@ -1,8 +1,8 @@
 // 任務列（任務管理與總覽共用）
-import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612061757';
-import { state } from '../store.js?v=202612061757';
-import { taskDay, isOpen } from '../data.js?v=202612061757';
-import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612061757';
+import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612080004';
+import { state } from '../store.js?v=202612080004';
+import { taskDay, isOpen } from '../data.js?v=202612080004';
+import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612080004';
 
 /**
  * @param {object} t 任務
@@ -32,7 +32,7 @@ export function taskItemHTML(t, areasById, { actions = true, draggable = false, 
       <div class="task-title"><span class="tt">${esc(t.title)}</span></div>
       <div class="task-meta">
         ${areaChip(areasById[t.area_id])}
-        ${t.project_id && state.projects.find((p) => p.id === t.project_id) ? `<a class="proj-chip" href="#/projects" title="專案">📁 ${esc(state.projects.find((p) => p.id === t.project_id).name)}</a>` : ''}
+        ${t.project_id && state.projects.find((p) => p.id === t.project_id) ? `<a class="proj-chip" href="#/projects/${t.project_id}" title="打開專案頁">📁 ${esc(state.projects.find((p) => p.id === t.project_id).name)}</a>` : ''}
         <span class="prio p${t.priority}">${PRIORITY[t.priority]}優先</span>
         ${when ? `<span class="${overdue ? 'overdue' : ''}">${overdue ? '已過期 ' : ''}${esc(when)}</span>` : ''}
         ${open && state.reschedulesByTask?.[t.id]?.length ? `<span class="postponed" title="原本 ${formatShort(state.reschedulesByTask[t.id][0].from_day)}">延 ${state.reschedulesByTask[t.id].length} 次</span>` : ''}
