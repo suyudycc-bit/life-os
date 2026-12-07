@@ -1,9 +1,9 @@
 // 想做清單（Phase J）：人生想做的事——想去的地方、想學的東西、想體驗的事。
 // 資料在 bucket_items（不在 store，這頁自己讀）；排序、分類建議、拖移寫回 sort_order 都在 data.js。
-import * as data from '../data.js?v=202612061757';
-import { state } from '../store.js?v=202612061757';
-import { $, esc, toast, confirmDialog, areaChip } from '../ui.js?v=202612061757';
-import { today } from '../dates.js?v=202612061757';
+import * as data from '../data.js?v=202612080004';
+import { state } from '../store.js?v=202612080004';
+import { $, esc, toast, confirmDialog, areaChip } from '../ui.js?v=202612080004';
+import { today } from '../dates.js?v=202612080004';
 
 const FILTER_KEY = 'lifeos-bucket-cat';
 const fmtDay = (d) => d.replaceAll('-', '/');

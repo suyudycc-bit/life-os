@@ -1,12 +1,13 @@
 // M9 專案與目標（Phase 5）：有「下一步」的長期事項；任務可掛專案／目標，進度＝已完成任務／全部任務
-import * as data from '../data.js?v=202612061757';
-import { state, refreshProjects, refreshTasks, refreshHabits } from '../store.js?v=202612061757';
-import { $, esc, toast, confirmDialog, areaChip } from '../ui.js?v=202612061757';
-import { formatShort, today, addDays, weekStart } from '../dates.js?v=202612061757';
-import { enableReorder } from './tasks.js?v=202612061757';
-import { openTaskEditor } from './task-actions.js?v=202612061757';
-import { toggleHabitDay, streakBadge } from './habits.js?v=202612061757';
-import { readSheetFile } from '../sheet-file.js?v=202612061757';
+import * as data from '../data.js?v=202612080004';
+import { state, refreshProjects, refreshTasks, refreshHabits } from '../store.js?v=202612080004';
+import { $, esc, toast, confirmDialog, areaChip } from '../ui.js?v=202612080004';
+import { formatShort, today, addDays, weekStart } from '../dates.js?v=202612080004';
+import { enableReorder } from './tasks.js?v=202612080004';
+import { openTaskEditor } from './task-actions.js?v=202612080004';
+import { toggleHabitDay, streakBadge } from './habits.js?v=202612080004';
+import { readSheetFile } from '../sheet-file.js?v=202612080004';
+import { mountProjectPage } from './project-page.js?v=202612080004';
 
 const VIEW_KEY = 'lifeos-pj-view';
 const ui = { status: 'active', view: 'cards', scale: 'week', withWork: false };
@@ -29,7 +30,7 @@ function areaOptions(selected) {
   return state.areas.map((a) => `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
 }
 
-function openProjectDialog(p = null) {
+export function openProjectDialog(p = null) {
   const dlg = $('#project-dialog');
   const v = p || { name: '', area_id: state.areas[0]?.id, status: 'active', next_action: '', notes: '' };
   dlg.innerHTML = `
@@ -155,6 +156,9 @@ function bindDialog(dlg, existing, { save, del, delMsg }) {
 }
 
 export function mountProjects(root) {
+  // 20261206 回饋 91d0f64e：#/projects/<id> 是單一專案的頁面
+  const pid = location.hash.split('/')[2];
+  if (pid) return mountProjectPage(root, decodeURIComponent(pid));
   root.innerHTML = `
     <header class="page-head cal-head">
       <h1>專案與目標</h1>
@@ -358,7 +362,7 @@ export function mountProjects(root) {
       const shown = [...(stepTask ? [stepTask] : []), ...rest.slice(0, 5)];
       return `
       <article class="card pj-card" data-id="${p.id}">
-        <div class="day-head"><h3>${esc(p.name)}</h3><button class="btn-ghost" data-act="edit">編輯</button></div>
+        <div class="day-head"><h3><a class="pj-name-link" href="#/projects/${p.id}" title="打開專案頁">${esc(p.name)} ›</a></h3><button class="btn-ghost" data-act="edit">編輯</button></div>
         <div class="task-meta">${areaChip(state.areasById[p.area_id])}<span>${data.PROJECT_STATUS[p.status]}</span></div>
         ${progressHTML(pr)}
         ${step?.kind === 'manual'
@@ -488,7 +492,7 @@ export function mountProjects(root) {
       const p = r.project;
       const area = state.areasById[p.area_id];
       const color = esc(area?.color || '#888');
-      const label = `<div class="gt-label"><b>${esc(p.name)}</b>${areaChip(area)}</div>`;
+      const label = `<div class="gt-label"><a class="pj-name-link" href="#/projects/${p.id}"><b>${esc(p.name)}</b></a>${areaChip(area)}</div>`;
       const ms = msOf(p.id).map((goal) => msButton(goal, color)).join('');
       if (!r.start) {
         return `<div class="gt-row">${label}${track(`<span class="gt-empty">沒有日期：在專案「編輯」填開始／結束日，或幫任務設日期</span>${ms}`)}</div>`;

@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612061757';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612061757';
+import { supabase } from './supabase.js?v=202612080004';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612080004';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -891,6 +891,58 @@ export function ganttData(projects, goals, tasks, day = today()) {
   const milestones = goals.filter((g) => g.due_date && g.status !== 'dropped').sort((a, b) => a.due_date.localeCompare(b.due_date));
   const dates = [day, ...rows.flatMap((r) => [r.start, r.end, ...r.marks.map((m) => m.day)]), ...milestones.map((g) => g.due_date)].filter(Boolean).sort();
   return { rows, milestones, min: dates[0], max: dates.at(-1) };
+}
+
+/**
+ * 專案頁的甘特圖（20261206 回饋 91d0f64e）：一列一個目標（期間＝掛在它底下的任務最早到最晚，期限 ◆ 也算進去），
+ * 沒掛目標的任務放最後一列「其他任務」；最上面一列是整個專案（同 ganttData）。只讀現有資料，不另存。
+ */
+export function projectGanttData(p, goals, tasks, day = today()) {
+  const overall = ganttData([p], [], tasks, day).rows[0];
+  const mark = (ts) => ts.map((t) => ({ task: t, day: taskDay(t) })).filter((m) => m.day).sort((a, b) => a.day.localeCompare(b.day));
+  const span = (marks, due) => {
+    const ds = [...marks.map((m) => m.day), due].filter(Boolean).sort();
+    return { start: ds[0] || null, end: ds.at(-1) || null };
+  };
+  const stat = (ts) => {
+    const done = ts.filter((t) => t.status === 'done').length;
+    const total = ts.filter((t) => t.status !== 'dropped').length;
+    return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+  };
+  const mine = overall.progress.tasks;
+  const pGoals = projectGoals(goals, p.id).filter((g) => g.status !== 'dropped');
+  const ids = new Set(pGoals.map((g) => g.id));
+  const rows = pGoals.map((g) => {
+    const ts = mine.filter((t) => t.goal_id === g.id);
+    const marks = mark(ts);
+    return { kind: 'goal', goal: g, marks, progress: stat(ts), ...span(marks, g.due_date) };
+  });
+  const other = mine.filter((t) => !ids.has(t.goal_id));
+  if (other.length) {
+    const marks = mark(other);
+    rows.push({ kind: 'other', marks, progress: stat(other), ...span(marks, null) });
+  }
+  const dates = [day, overall.start, overall.end, ...rows.flatMap((r) => [r.start, r.end])].filter(Boolean).sort();
+  return { overall, rows, min: dates[0], max: dates.at(-1) };
+}
+
+/**
+ * 專案頁的「紀錄」：把這個專案所有任務的進度紀錄、計時、完成、建立合成一條時間線（新的在前）。
+ * memosByTask＝store 的 state.memosByTask；entries＝這些任務的計時（listEntriesForTasks）。
+ */
+export function projectTimeline(projectTasks, memosByTask = {}, entries = []) {
+  const byId = Object.fromEntries(projectTasks.map((t) => [t.id, t]));
+  const out = [];
+  for (const t of projectTasks) {
+    out.push({ at: t.created_at, kind: 'created', task: t });
+    if (t.status === 'done' && t.completed_at) out.push({ at: t.completed_at, kind: 'done', task: t });
+    for (const m of memosByTask[t.id] || []) out.push({ at: m.created_at, kind: 'memo', task: t, text: m.body });
+  }
+  for (const e of entries) {
+    if (!byId[e.task_id] || !e.ended_at) continue;
+    out.push({ at: e.started_at, kind: 'time', task: byId[e.task_id], sec: e.duration_sec || 0 });
+  }
+  return out.filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at));
 }
 
 // ===== 資料與備份（M8）=====
