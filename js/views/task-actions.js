@@ -1,8 +1,8 @@
 // 任務列上的操作（完成、星標、編輯、刪除），任務管理與總覽共用
-import * as data from '../data.js?v=202612080004';
-import { state, refreshTasks } from '../store.js?v=202612080004';
-import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612080004';
-import { toLocalInput, fromLocalInput, today, formatShort, localDate } from '../dates.js?v=202612080004';
+import * as data from '../data.js?v=202612080011';
+import { state, refreshTasks } from '../store.js?v=202612080011';
+import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612080011';
+import { toLocalInput, fromLocalInput, today, formatShort, localDate } from '../dates.js?v=202612080011';
 
 async function run(fn, okMsg) {
   try {
@@ -209,6 +209,8 @@ export function openTaskEditor(task) {
       <datalist id="te-dl-ptag">${tagOptions('project', task.work_project_tag_id)}</datalist>
     </div>` : ''}
     <label class="check"><input type="checkbox" name="starred" ${task.starred ? 'checked' : ''}> 星標（列入今日最重要的 3 件事）</label>
+    <label class="check"><input type="checkbox" name="waiting" ${task.waiting_since ? 'checked' : ''}> 等待中（交給別人、在等回覆；到期日＝什麼時候要追）</label>
+    <label class="te-waiting" ${task.waiting_since ? '' : 'hidden'}>在等誰／等什麼<input name="waiting_on" maxlength="100" value="${esc(task.waiting_on || '')}" placeholder="例如：主管回覆報價（可留白）"></label>
     <label>相關連結（一行一個）<textarea name="links" rows="2" placeholder="https://docs.google.com/...">${esc((task.links || []).join('\n'))}</textarea></label>
     <label>備註<textarea name="notes" rows="3">${esc(task.notes || '')}</textarea></label>
     <label class="check"><input type="checkbox" name="is_experiment" ${task.is_experiment ? 'checked' : ''}> 這是一個小實驗（想驗證一個假設，例如一次訪談、一個短專案）</label>
@@ -219,6 +221,7 @@ export function openTaskEditor(task) {
     </div>`;
   $('button[value=cancel]', form).onclick = () => dlg.close();
   form.is_experiment.onchange = () => { $('.te-learning', form).hidden = !form.is_experiment.checked; };
+  form.waiting.onchange = () => { $('.te-waiting', form).hidden = !form.waiting.checked; if (form.waiting.checked) form.waiting_on.focus(); };
   // 任務名稱貼上帶連結的文字：文字留在名稱，網址加到「相關連結」
   form.title.addEventListener('paste', (e) => {
     const got = pastedLink(e.clipboardData);
@@ -249,6 +252,9 @@ export function openTaskEditor(task) {
       notes: f.get('notes').trim() || null,
       is_experiment: f.has('is_experiment'), // 20261118 小實驗
       learning: (f.get('learning') || '').trim() || null,
+      // 20261208 等待中：已在等的保留開始等的日期
+      waiting_since: f.has('waiting') ? (task.waiting_since || today()) : null,
+      waiting_on: f.has('waiting') ? ((f.get('waiting_on') || '').trim().slice(0, 100) || null) : null,
     };
     if (f.has('project_id')) patch.project_id = f.get('project_id') || null;
     if (!patch.title) return toast('請輸入任務名稱', true);

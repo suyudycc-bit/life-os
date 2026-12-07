@@ -2597,3 +2597,7 @@ button.gt-dot { padding: 0; cursor: pointer; }
 .pjp-tl-done .pjp-tl-kind { border-color: var(--ink); color: var(--ink); }
 .pjp-tl-task { overflow-wrap: anywhere; }
 .pjp-tl-text, .pjp-tl > .sub:last-child { grid-column: 3; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ===== 等待中（20261208）：任務列與「該追了」的小標，沙漏＋等誰＋第幾天 ===== */
+.waiting-chip { color: var(--ink); background: var(--hl); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+.pp-reasons .pp-suggest { border-color: var(--ink); font-weight: 700; }

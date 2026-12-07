@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612080004';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612080004';
+import { supabase } from './supabase.js?v=202612080011';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612080011';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -105,7 +105,8 @@ const TASK_FIELDS = ['title', 'notes', 'area_id', 'project_id', 'goal_id', 'stat
   'starred', 'due_date', 'scheduled_start', 'estimate_min', 'sort_order', 'links', 'case_no', 'work_type_id',
   'board_parked', 'work_project_tag_id', // 20261106：看板停在累積未完成、看板專案標籤
   'is_experiment', 'learning', // 20261118：小實驗與學到什麼
-  'board_next_day']; // 20261122：看板「明天也做」
+  'board_next_day', // 20261122：看板「明天也做」
+  'waiting_since', 'waiting_on']; // 20261208：等待中（waiting_since 有值＝等待中）
 
 function pickTask(obj) {
   if (obj.links != null) assertWebLinks(obj.links); // 資安 20261111：任務連結只收 http(s)
@@ -945,6 +946,34 @@ export function projectTimeline(projectTasks, memosByTask = {}, entries = []) {
   return out.filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at));
 }
 
+// ===== 等待中（20261208，《搞定》第二步，回饋 0166a571；migration 20261208_task_waiting.sql）=====
+// 交給別人、在等回覆的任務：waiting_since 有值＝等待中，waiting_on＝在等誰（可留白）。什麼時候要追＝due_date，不另存。
+// 隱私：waiting_on 常是人名，AI 連接（lifeos-mcp）不讀它。
+
+/** 是不是等待中（只算還沒完成的） */
+export const isWaiting = (t) => !!t.waiting_since && isOpen(t);
+/** 等了幾天（從 waiting_since 到今天） */
+export const waitingDays = (t, day = today()) => (t.waiting_since ? Math.max(0, daysBetween(t.waiting_since, day)) : 0);
+/** 該追了：等待中、追蹤日（taskDay）是今天或已過，沒設日期的不列；最久沒追的在前 */
+export function waitingDue(tasks, day = today()) {
+  return tasks.filter((t) => isWaiting(t) && taskDay(t) && taskDay(t) <= day)
+    .sort((a, b) => taskDay(a).localeCompare(taskDay(b)) || a.waiting_since.localeCompare(b.waiting_since));
+}
+/** 標成等待中／取消等待：只寫這兩欄並核對 1 筆；已在等的保留原本開始等的日期 */
+export async function setTaskWaiting(task, waiting, waitingOn = '') {
+  const patch = waiting
+    ? { waiting_since: task.waiting_since || today(), waiting_on: waitingOn.trim().slice(0, 100) || null }
+    : { waiting_since: null, waiting_on: null };
+  return updateTask(task.id, patch);
+}
+/** 追過了、再等幾天：追蹤日改成今天＋n 天（會記一筆改期，原因由畫面問；有排程時刻的一起搬，保留時刻） */
+export async function followUpLater(task, days = 3, day = today()) {
+  const target = addDays(day, days);
+  const patch = { due_date: target };
+  if (task.scheduled_start) patch.scheduled_start = shiftScheduled(task.scheduled_start, target);
+  return updateTask(task.id, patch);
+}
+
 // ===== 資料與備份（M8）=====
 // 匯出／匯入的資料表，順序＝匯入順序（先被參照的在前）
 export const BACKUP_TABLES = ['areas', 'projects', 'goals', 'work_tags', 'tasks', 'task_memos', 'time_entries',
@@ -1249,6 +1278,7 @@ export const RANGES = {
   week: '未來 7 天',
   overdue: '已過期',
   nodate: '未排日期',
+  waiting: '等待中', // 20261208
 };
 
 /**
@@ -1271,6 +1301,7 @@ export function filterTasks(tasks, f, day = today()) {
       case 'week': return d != null && d >= day && d <= weekEnd;
       case 'overdue': return d != null && d < day && isOpen(t);
       case 'nodate': return d == null;
+      case 'waiting': return isWaiting(t);
       default: return true;
     }
   }).sort(compareTasksByDate);
@@ -2912,7 +2943,8 @@ function daysBetween(a, b) {
  * @returns {{ items: {task, day, daysLate}[], allYesterday: boolean }}
  */
 export function overdueOverview(tasks, day = today()) {
-  const items = migrationCandidates(tasks, day).map((c) => ({ task: c.task, day: c.day, daysLate: daysBetween(c.day, day) }));
+  // 20261208：等待中的不放這裡，另外列在「該追了」（waitingDue）
+  const items = migrationCandidates(tasks.filter((t) => !isWaiting(t)), day).map((c) => ({ task: c.task, day: c.day, daysLate: daysBetween(c.day, day) }));
   return { items, allYesterday: items.length > 0 && items.every((x) => x.day === addDays(day, -1)) };
 }
 

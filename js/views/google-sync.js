@@ -1,8 +1,8 @@
 // Google 日曆同步設定（Phase 5.5）與外部會議的唯讀檢視
-import * as data from '../data.js?v=202612080004';
-import { $, esc, toast, formatDateTime } from '../ui.js?v=202612080004';
-import { formatShort, localDate, formatTime } from '../dates.js?v=202612080004';
-import { isMock } from '../supabase.js?v=202612080004';
+import * as data from '../data.js?v=202612080011';
+import { $, esc, toast, formatDateTime } from '../ui.js?v=202612080011';
+import { formatShort, localDate, formatTime } from '../dates.js?v=202612080011';
+import { isMock } from '../supabase.js?v=202612080011';
 
 export const extTime = (iso) => formatTime(iso);
 

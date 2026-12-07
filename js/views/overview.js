@@ -1,18 +1,18 @@
 // M1 總覽（Phase 1：今日完成率、今日待辦數、最重要 3 件事、今日待辦清單）
-import * as data from '../data.js?v=202612080004';
-import { state } from '../store.js?v=202612080004';
-import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612080004';
-import { refreshNotes, refreshTasks } from '../store.js?v=202612080004';
-import { habitRowHTML, bindHabitDays } from './habits.js?v=202612080004';
-import { openNoteDialog } from './notes.js?v=202612080004';
-import { openExternalEvent, extTime } from './google-sync.js?v=202612080004';
-import { today, formatShort, localDate, addDays } from '../dates.js?v=202612080004';
-import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612080004';
-import { taskItemHTML } from './task-item.js?v=202612080004';
-import { bindTaskList } from './task-actions.js?v=202612080004';
-import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612080004';
-import { saveInboxFilter } from './inbox.js?v=202612080004';
-import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612080004';
+import * as data from '../data.js?v=202612080011';
+import { state } from '../store.js?v=202612080011';
+import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612080011';
+import { refreshNotes, refreshTasks } from '../store.js?v=202612080011';
+import { habitRowHTML, bindHabitDays } from './habits.js?v=202612080011';
+import { openNoteDialog } from './notes.js?v=202612080011';
+import { openExternalEvent, extTime } from './google-sync.js?v=202612080011';
+import { today, formatShort, localDate, addDays } from '../dates.js?v=202612080011';
+import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612080011';
+import { taskItemHTML } from './task-item.js?v=202612080011';
+import { bindTaskList } from './task-actions.js?v=202612080011';
+import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612080011';
+import { saveInboxFilter } from './inbox.js?v=202612080011';
+import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612080011';
 
 // 「第一次使用？」提示：這台裝置第一次打開（整個頁面載入期間都算），或還沒有任何任務時顯示；
 // 按 ✕ 後不再出現（記在這台裝置的瀏覽器）。在模組層讀一次，避免總覽重掛載時把「第一次」吃掉。
@@ -61,6 +61,10 @@ export function mountOverview(root) {
     <section class="card ov-overdue" id="ov-overdue" aria-labelledby="ov-overdue-title" hidden>
       <div class="day-head"><h2 id="ov-overdue-title">昨天沒做完</h2><a class="sub" href="#/month" id="ov-overdue-all" hidden>看全部 ›</a></div>
       <ul class="task-list compact ovd-list" id="ov-overdue-list"></ul>
+    </section>
+    <section class="card ov-overdue" id="ov-waiting" aria-labelledby="ov-waiting-title" hidden>
+      <div class="day-head"><h2 id="ov-waiting-title">該追了</h2><a class="sub" href="#/tasks/waiting">所有等待中 ›</a></div>
+      <ul class="task-list compact ovd-list" id="ov-waiting-list"></ul>
     </section>
     <section class="stats">
       <div class="card stat">
@@ -346,6 +350,16 @@ export function mountOverview(root) {
     $('#ov-overdue-all', root).hidden = items.length <= OVERDUE_SHOW;
   }
 
+  // ===== 該追了（20261208 等待中）=====
+  const waitingUl = $('#ov-waiting-list', root);
+  bindWaitingList(waitingUl);
+  function renderWaiting(day) {
+    const { items, html } = waitingListHTML(day);
+    $('#ov-waiting', root).hidden = !items.length;
+    waitingUl.innerHTML = html;
+    if (items.length) $('#ov-waiting-title', root).textContent = `該追了：${items.length} 件`;
+  }
+
   bindTaskList($('#ov-top3', root));
   bindTaskList($('#ov-list', root));
   bindHabitDays($('#ov-habits', root));
@@ -445,6 +459,7 @@ export function mountOverview(root) {
     if (quoteDay !== day) { quoteDay = day; card = dailyCardOf(day, myQuotes, mediaTitleOf); showQuote(); showDaily(day); }
     if (intentDay !== day && intentLoading !== day) { intentLoading = day; loadIntent(day).finally(() => { intentLoading = null; }); }
     renderOverdue(day);
+    renderWaiting(day);
     if (aiDay !== day) { aiDay = day; loadAi(); }
     $('#ov-guide-tip', root).hidden = tipState === 'dismissed' || !(firstVisit || state.tasks.length === 0);
     // 生活的總覽：不含工作看板的工作（工作只留在工作看板）
