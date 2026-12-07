@@ -2601,3 +2601,19 @@ button.gt-dot { padding: 0; cursor: pointer; }
 /* ===== 等待中（20261208）：任務列與「該追了」的小標，沙漏＋等誰＋第幾天 ===== */
 .waiting-chip { color: var(--ink); background: var(--hl); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
 .pp-reasons .pp-suggest { border-color: var(--ink); font-weight: 700; }
+
+/* ===== 每週回顧（20261208，《搞定》）：一張卡一步，勾了看過的步驟淡下來 ===== */
+.wr-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.wr-step-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.wr-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.wr-check h2 { margin: 0; font-size: 17px; }
+.wr-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 13px; font-weight: 700; }
+.wr-step.is-done { opacity: .6; }
+.wr-step.is-done .wr-num { background: var(--ink); color: var(--paper-hi); }
+.wr-body:not(:empty) { margin-top: 10px; }
+.wr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wr-list li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.wr-next .wr-day { min-width: 4.5em; }
+.wr-proj { flex-direction: column; align-items: stretch !important; }
+.wr-more { margin-top: 6px; }
+.wr-list .met { color: var(--ink); font-weight: 700; }

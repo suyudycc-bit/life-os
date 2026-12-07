@@ -1,40 +1,41 @@
-import './frame-guard.js?v=202612080011'; // 資安 20261111（C）：被別的網站用 iframe 嵌入時不載入（必須排第一個）
-import { supabase, isMock, isLocalDevHost } from './supabase.js?v=202612080011';
-import * as data from './data.js?v=202612080011';
-import { state, loadAll, refreshTasks, subscribe, reset } from './store.js?v=202612080011';
-import { $, esc, toast, setNavBadge, isPreviewPath } from './ui.js?v=202612080011';
+import './frame-guard.js?v=202612080015'; // 資安 20261111（C）：被別的網站用 iframe 嵌入時不載入（必須排第一個）
+import { supabase, isMock, isLocalDevHost } from './supabase.js?v=202612080015';
+import * as data from './data.js?v=202612080015';
+import { state, loadAll, refreshTasks, subscribe, reset } from './store.js?v=202612080015';
+import { $, esc, toast, setNavBadge, isPreviewPath } from './ui.js?v=202612080015';
 export { setNavBadge }; // 20261106：其他模組也可以從 ui.js 直接 import
-import { mountOverview } from './views/overview.js?v=202612080011';
-import { mountTasks } from './views/tasks.js?v=202612080011';
-import { mountStats } from './views/stats.js?v=202612080011';
-import { mountCalendar } from './views/calendar.js?v=202612080011';
-import { mountReview } from './views/review.js?v=202612080011';
-import { mountNotes } from './views/notes.js?v=202612080011';
-import { mountMedia } from './views/media.js?v=202612080011';
-import { mountHabits } from './views/habits.js?v=202612080011';
-import { mountProjects } from './views/projects.js?v=202612080011';
-import { mountBackup } from './views/backup.js?v=202612080011';
-import { mountWorkBoard } from './views/workboard.js?v=202612080011';
-import { mountGuide } from './views/guide.js?v=202612080011';
-import { mountMonth } from './views/month.js?v=202612080011';
-import { mountBucket } from './views/bucket.js?v=202612080011';
-import { mountYear } from './views/year.js?v=202612080011';
-import { mountContacts } from './views/contacts.js?v=202612080011';
-import { mountInbox } from './views/inbox.js?v=202612080011';
-import { mountTags } from './views/tags.js?v=202612080011';
-import { mountReflect } from './views/reflect.js?v=202612080011';
-import { mountFeedback, openFeedbackDialog } from './views/feedback.js?v=202612080011';
-import { mountQuotes } from './views/quotes-book.js?v=202612080011';
-import { mountTools } from './views/tools.js?v=202612080011';
-import { mountHealth } from './views/health.js?v=202612080011';
-import { mountWeeks } from './views/weeks.js?v=202612080011';
-import { openRemindDialog, registerServiceWorker } from './views/reminders.js?v=202612080011';
-import { initEnergyPrompt } from './views/energy.js?v=202612080011';
-import { initPostponePrompt } from './views/postpone.js?v=202612080011';
-import { formatClock, formatHMS } from './dates.js?v=202612080011';
-import { pageEnter, watchStatNumbers } from './motion.js?v=202612080011';
-import { initAccount, openForgotPassword, watchRecovery } from './account.js?v=202612080011';
-import { initTheme } from './theme.js?v=202612080011';
+import { mountOverview } from './views/overview.js?v=202612080015';
+import { mountTasks } from './views/tasks.js?v=202612080015';
+import { mountStats } from './views/stats.js?v=202612080015';
+import { mountCalendar } from './views/calendar.js?v=202612080015';
+import { mountReview } from './views/review.js?v=202612080015';
+import { mountNotes } from './views/notes.js?v=202612080015';
+import { mountMedia } from './views/media.js?v=202612080015';
+import { mountHabits } from './views/habits.js?v=202612080015';
+import { mountProjects } from './views/projects.js?v=202612080015';
+import { mountBackup } from './views/backup.js?v=202612080015';
+import { mountWorkBoard } from './views/workboard.js?v=202612080015';
+import { mountGuide } from './views/guide.js?v=202612080015';
+import { mountMonth } from './views/month.js?v=202612080015';
+import { mountBucket } from './views/bucket.js?v=202612080015';
+import { mountYear } from './views/year.js?v=202612080015';
+import { mountContacts } from './views/contacts.js?v=202612080015';
+import { mountInbox } from './views/inbox.js?v=202612080015';
+import { mountTags } from './views/tags.js?v=202612080015';
+import { mountReflect } from './views/reflect.js?v=202612080015';
+import { mountFeedback, openFeedbackDialog } from './views/feedback.js?v=202612080015';
+import { mountQuotes } from './views/quotes-book.js?v=202612080015';
+import { mountTools } from './views/tools.js?v=202612080015';
+import { mountHealth } from './views/health.js?v=202612080015';
+import { mountWeeks } from './views/weeks.js?v=202612080015';
+import { mountWeeklyReview } from './views/weekly-review.js?v=202612080015';
+import { openRemindDialog, registerServiceWorker } from './views/reminders.js?v=202612080015';
+import { initEnergyPrompt } from './views/energy.js?v=202612080015';
+import { initPostponePrompt } from './views/postpone.js?v=202612080015';
+import { formatClock, formatHMS } from './dates.js?v=202612080015';
+import { pageEnter, watchStatNumbers } from './motion.js?v=202612080015';
+import { initAccount, openForgotPassword, watchRecovery } from './account.js?v=202612080015';
+import { initTheme } from './theme.js?v=202612080015';
 
 // 左側選單 8 項（docs/00）；尚未實作的模組標示預計 Phase
 // 選單圖示：24×24、1.6 筆畫的線條圖（樣式見 .icon）
@@ -46,6 +47,7 @@ const ICONS = {
   // 年度手帳：3×3 的格子＝Year in Pixels
   year: '<path d="M4 4h16v16H4z"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
   // 人生週格：一排一排的小方格（一列＝一歲）
+  weekly: '<path d="M4.5 6.5h15v13h-15z"/><path d="M4.5 10h15M8.5 4v4M15.5 4v4"/><path d="m9 14.5 2 2 4-4"/>',
   weeks: '<path d="M4 5h3v3H4zM10.5 5h3v3h-3zM17 5h3v3h-3zM4 10.5h3v3H4zM10.5 10.5h3v3h-3z"/><path d="M17 12h3M4 17.5h.01M8 17.5h.01M12 17.5h.01M16 17.5h.01M20 17.5h.01"/>',
   stats: '<path d="M12 4a8 8 0 1 0 8 8h-8z"/><path d="M15 3.5A6 6 0 0 1 20.5 9H15z"/>',
   review: '<path d="M5 19.5 6 15 16.5 4.5a2 2 0 0 1 3 3L9 18z"/><path d="M14.5 6.5l3 3"/>',
@@ -86,6 +88,7 @@ const ROUTES = [
   { id: 'month', label: '月度手帳', mount: mountMonth, group: '計畫' },
   { id: 'year', label: '年度手帳', mount: mountYear, group: '計畫' },
   { id: 'review', label: '好時光日誌', mount: mountReview, group: '回顧' },
+  { id: 'weekly', label: '每週回顧', mount: mountWeeklyReview, group: '回顧' }, // 20261208《搞定》每週回顧
   { id: 'weeks', label: '人生週格', mount: mountWeeks, group: '回顧' }, // 20261121 人生週記的概念（只看、不另外寫）
   { id: 'stats', label: '時間統計', mount: mountStats, group: '回顧' },
   { id: 'habits', label: '習慣養成', mount: mountHabits, group: '回顧' },
@@ -335,7 +338,7 @@ async function showApp(session) {
     await loadAll();
     if (stale()) return;
     if (isMock) {
-      const { seedDemoTasks } = await import('./dev/mock-supabase.js?v=202612080011');
+      const { seedDemoTasks } = await import('./dev/mock-supabase.js?v=202612080015');
       await seedDemoTasks(supabase, state.areas);
       await refreshTasks();
     }
