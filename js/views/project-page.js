@@ -1,13 +1,13 @@
 // 專案頁（#/projects/<專案 id>，20261206 回饋 91d0f64e：「每個專案點進去應該要有自己獨立的頁面、甘特圖、任務清單和我的紀錄」）
 // 全部讀現有資料、不另存：任務＝tasks.project_id、目標＝goals.project_id、筆記＝projects.notes（同專案編輯的「備註」）、
 // 歷程＝這些任務的進度紀錄、計時、建立與完成（data.projectTimeline）。甘特圖一列一個目標（data.projectGanttData）。
-import * as data from '../data.js?v=202612080015';
-import { state, refreshProjects, refreshTasks } from '../store.js?v=202612080015';
-import { $, esc, toast, areaChip } from '../ui.js?v=202612080015';
-import { formatShort, formatHMS, formatTime, today, addDays, weekStart } from '../dates.js?v=202612080015';
-import { taskItemHTML } from './task-item.js?v=202612080015';
-import { bindTaskList } from './task-actions.js?v=202612080015';
-import { openProjectDialog, openGoalDialog } from './projects.js?v=202612080015';
+import * as data from '../data.js?v=202612090114';
+import { state, refreshProjects, refreshTasks } from '../store.js?v=202612090114';
+import { $, esc, toast, areaChip } from '../ui.js?v=202612090114';
+import { formatShort, formatHMS, formatTime, today, addDays, weekStart } from '../dates.js?v=202612090114';
+import { taskItemHTML } from './task-item.js?v=202612090114';
+import { bindTaskList } from './task-actions.js?v=202612090114';
+import { openProjectDialog, openGoalDialog } from './projects.js?v=202612090114';
 
 const SCALE_KEY = 'lifeos-pjp-scale';
 const SCALES = { week: { label: '週', day: 32 }, month: { label: '月', day: 12 }, quarter: { label: '季', day: 5 } };
@@ -94,7 +94,7 @@ export function mountProjectPage(root, projectId) {
     const ms = e.target.closest('[data-goal]');
     if (ms) { const g = state.goals.find((x) => x.id === ms.dataset.goal); if (g) openGoalDialog(g); return; }
     const dot = e.target.closest('[data-task]');
-    if (dot) { const t = state.tasks.find((x) => x.id === dot.dataset.task); if (t) import('./task-actions.js?v=202612080015').then((m) => m.openTaskEditor(t)); }
+    if (dot) { const t = state.tasks.find((x) => x.id === dot.dataset.task); if (t) import('./task-actions.js?v=202612090114').then((m) => m.openTaskEditor(t)); }
   });
   $('#pjp-goals', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-goal]');

@@ -1921,14 +1921,19 @@ dialog .rf-field textarea { width: 100%; resize: vertical; font-size: 16px; colo
 .rf-own-add input { flex: 1; font-size: 16px; }
 /* 釋放：引導提問＋次數＋強度 */
 .rf-guide { border-top: 1.5px solid var(--ink); background: color-mix(in srgb, var(--hl) 35%, var(--paper-hi)); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
-.rf-guide ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; font-size: 14.5px; color: var(--text); }
-.rf-counter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.rf-count { display: inline-flex; align-items: baseline; gap: 4px; min-width: 5.5em; justify-content: center; }
-.rf-count b { font-family: var(--f-num); font-weight: 600; font-size: 34px; line-height: 1; color: var(--ink); display: inline-block; font-variant-numeric: tabular-nums; }
-.rf-count small { font-size: 13px; color: var(--sub); }
-.rf-count b.rf-bump { animation: num-bump .42s var(--ease-out); }
-.rf-minus { font-size: 20px; width: 40px; height: 40px; border-color: var(--line); }
-.rf-plus { min-height: 44px; padding: 8px 18px; flex: 1 1 auto; max-width: 220px; }
+.rf-round-prompt { margin: 0; font-size: 14.5px; color: var(--text); line-height: 1.6; }
+.rf-rounds { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-height: 1.6em; }
+.rf-chain { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.rf-chain i { font-style: normal; color: var(--sub); }
+.rf-r { font-family: var(--f-num); font-weight: 600; font-size: 26px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; display: inline-block; }
+.rf-r.is-start { color: var(--sub); }
+.rf-r.rf-bump { animation: num-bump .42s var(--ease-out); }
+.rf-count { font-size: 13px; color: var(--sub); }
+.rf-count b { font-family: var(--f-num); color: var(--ink); }
+.rf-round-act { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#rf-round { min-height: 44px; padding: 8px 18px; }
+.rf-notice { margin: 0; padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--paper-hi); font-size: 15px; line-height: 1.6; }
+.rf-notice b { font-weight: 600; }
 .rf-scale-row { display: flex; flex-direction: column; gap: 4px; }
 .rf-scale-k { font-size: 13.5px; color: var(--text-2); }
 .rf-scale { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; max-width: 440px; }
@@ -1975,7 +1980,7 @@ dialog .rf-field textarea { width: 100%; resize: vertical; font-size: 16px; colo
 }
 @media (prefers-reduced-motion: reduce) {
   .rf-chip:active, .rf-scale button:active, .rf-new-btn:active { transform: none; }
-  .rf-count b.rf-bump { animation: none; }
+  .rf-r.rf-bump { animation: none; }
 }
 
 /* ===== 回饋匣 20261111（D）===== */

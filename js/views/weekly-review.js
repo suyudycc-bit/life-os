@@ -1,11 +1,11 @@
 // 每週回顧（#/weekly，20261208，《搞定》第三步，回饋 0166a571；規劃見 docs/17-gtd-plan.md）
 // 照順序走八步，每一步直接讀現有資料、能當場處理的就當場處理。不另存任何資料：
 // 「這步看過了」的勾只記在這台裝置（localStorage，依週），只是方便，不算紀錄。
-import * as data from '../data.js?v=202612080015';
-import { state, refreshTasks } from '../store.js?v=202612080015';
-import { $, esc, toast, areaChip } from '../ui.js?v=202612080015';
-import { today, addDays, weekStart, formatShort } from '../dates.js?v=202612080015';
-import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612080015';
+import * as data from '../data.js?v=202612090114';
+import { state, refreshTasks } from '../store.js?v=202612090114';
+import { $, esc, toast, areaChip } from '../ui.js?v=202612090114';
+import { today, addDays, weekStart, formatShort } from '../dates.js?v=202612090114';
+import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612090114';
 
 const STEPS = [
   ['inbox', '清空收件匣'],
