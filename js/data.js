@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612080015';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612080015';
+import { supabase } from './supabase.js?v=202612090114';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612090114';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -2736,7 +2736,13 @@ export const REFLECT_EMOTIONS = {
   control: ['生氣', '煩躁', '不耐煩', '挫折', '怨懟', '憤怒', '急躁', '緊繃', '不甘心', '懊惱', '失控', '無力', '想證明', '放不下'],
 };
 // 各便籤在 fields 裡的欄位（其他鍵不存）
-const REFLECT_FIELDS = { mindshift: ['facts', 'imagined', 'ideal', 'rebut'], release: ['body'], allow: ['but', 'rebut'] };
+const REFLECT_FIELDS = { mindshift: ['facts', 'imagined', 'ideal', 'rebut'], release: ['body', 'nurture'], allow: ['but', 'rebut'] };
+// 釋放便籤的「查證」（20261208 回饋 de76f7b6；DBT Check the Facts）：存在 fields.fit
+export const REFLECT_FIT = { fits: '和事實相符', too_strong: '比事實強', unsure: '說不準' };
+export const RELEASE_MAX_ROUNDS = 30;
+
+/** 釋放便籤每一輪放下後的強度（fields.rounds，0～10）；舊便籤沒有這個鍵＝空陣列 */
+export const releaseRounds = (r) => (Array.isArray(r?.fields?.rounds) ? r.fields.rounds.filter((v) => Number.isInteger(v)) : []);
 const REFLECT_MAX = 4000; // 每個文字欄的上限
 
 /** 便籤標題：事件第一行，沒寫就用類型 */
@@ -2760,6 +2766,19 @@ function reflectionRow(r) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('日期格式不正確');
   const fields = {};
   for (const k of REFLECT_FIELDS[r.kind]) { const v = text(r.fields?.[k]); if (v) fields[k] = v; }
+  const isRel = r.kind === 'release';
+  if (isRel && r.fields?.fit) {
+    if (!REFLECT_FIT[r.fields.fit]) throw new Error('「查證」的選項不正確');
+    fields.fit = r.fields.fit;
+  }
+  // 一輪一輪放下（取代原本的 +1）：有記輪次時，放下次數＝輪數、結束強度＝最後一輪
+  const hasRounds = isRel && Array.isArray(r.fields?.rounds);
+  if (hasRounds) {
+    const rounds = r.fields.rounds.map(Number);
+    if (rounds.length > RELEASE_MAX_ROUNDS) throw new Error(`一張便籤最多記 ${RELEASE_MAX_ROUNDS} 輪`);
+    if (rounds.some((v) => !Number.isInteger(v) || v < 0 || v > 10)) throw new Error('每一輪的強度請填 0～10');
+    if (rounds.length) fields.rounds = rounds;
+  }
   const level = (v, label) => {
     if (v === '' || v == null) return null;
     const n = Number(v);
@@ -2771,12 +2790,12 @@ function reflectionRow(r) {
   if (wants.some((w) => !REFLECT_WANTS[w])) throw new Error('「想要」只能選安全、認同、控制');
   const emotions = isRelease ? [...new Set((r.emotions || []).map((e) => String(e).trim()).filter(Boolean))] : [];
   if (emotions.some((e) => e.length > 20)) throw new Error('情緒詞每個最多 20 字');
-  const count = isRelease ? Number(r.release_count || 0) : 0;
+  const count = isRelease ? (hasRounds && fields.rounds ? fields.rounds.length : Number(r.release_count || 0)) : 0;
   if (!Number.isInteger(count) || count < 0) throw new Error('放下次數不正確');
   const row = {
     kind: r.kind, entry_date: day, event: text(r.event), fields, wants, emotions,
     intensity_before: isRelease ? level(r.intensity_before, '開始時的強度') : null,
-    intensity_after: isRelease ? level(r.intensity_after, '結束時的強度') : null,
+    intensity_after: isRelease ? (fields.rounds ? fields.rounds.at(-1) : level(r.intensity_after, '結束時的強度')) : null,
     release_count: count, feeling_after: text(r.feeling_after), next_action: text(r.next_action),
     updated_at: new Date().toISOString(),
   };
@@ -2806,7 +2825,7 @@ export function filterReflections(rows, { kind = '', q = '', from = '', to = '' 
     if (from && r.entry_date < from) return false;
     if (to && r.entry_date > to) return false;
     if (!words.length) return true;
-    const hay = [r.event, ...Object.values(r.fields || {}), ...(r.emotions || []), r.feeling_after, r.next_action,
+    const hay = [r.event, ...Object.values(r.fields || {}).filter((v) => typeof v === 'string'), ...(r.emotions || []), r.feeling_after, r.next_action,
       ...(r.wants || []).map((w) => REFLECT_WANTS[w])].filter(Boolean).join('\n').toLowerCase();
     return words.every((w) => hay.includes(w));
   });

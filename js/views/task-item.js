@@ -1,8 +1,8 @@
 // 任務列（任務管理與總覽共用）
-import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612080015';
-import { state } from '../store.js?v=202612080015';
-import { taskDay, isOpen, isWaiting, waitingDays } from '../data.js?v=202612080015';
-import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612080015';
+import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612090114';
+import { state } from '../store.js?v=202612090114';
+import { taskDay, isOpen, isWaiting, waitingDays } from '../data.js?v=202612090114';
+import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612090114';
 
 /**
  * @param {object} t 任務

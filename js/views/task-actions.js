@@ -1,8 +1,8 @@
 // 任務列上的操作（完成、星標、編輯、刪除），任務管理與總覽共用
-import * as data from '../data.js?v=202612080015';
-import { state, refreshTasks } from '../store.js?v=202612080015';
-import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612080015';
-import { toLocalInput, fromLocalInput, today, formatShort, localDate } from '../dates.js?v=202612080015';
+import * as data from '../data.js?v=202612090114';
+import { state, refreshTasks } from '../store.js?v=202612090114';
+import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612090114';
+import { toLocalInput, fromLocalInput, today, formatShort, localDate } from '../dates.js?v=202612090114';
 
 async function run(fn, okMsg) {
   try {

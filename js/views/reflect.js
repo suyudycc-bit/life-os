@@ -1,10 +1,10 @@
 // 內在整理（顯化規劃・階段三，20261108）：轉念／釋放／我允許三種便籤，共用 reflections 表。
 // 資料不在 store，這頁自己讀；儲存、篩選、統計、轉任務都在 data.js「內在整理 20261108」，這裡只負責畫面。
-import * as data from '../data.js?v=202612080015';
-import { state, refreshTasks } from '../store.js?v=202612080015';
-import { $, esc, toast, confirmDialog } from '../ui.js?v=202612080015';
-import { openTaskEditor } from './task-actions.js?v=202612080015';
-import { today } from '../dates.js?v=202612080015';
+import * as data from '../data.js?v=202612090114';
+import { state, refreshTasks } from '../store.js?v=202612090114';
+import { $, esc, toast, confirmDialog } from '../ui.js?v=202612090114';
+import { openTaskEditor } from './task-actions.js?v=202612090114';
+import { today } from '../dates.js?v=202612090114';
 
 const FILTER_KEY = 'lifeos-reflect-filter';
 const KIND_HINT = {
@@ -28,6 +28,9 @@ const FORMS = {
   release2: [
     ['f.body', '身體哪裡有感覺？', '胸口悶、肩膀緊、胃縮起來…'],
   ],
+  release3a: [
+    ['f.nurture', '善待自己：對自己說一句話', '像對好朋友那樣：這真的不容易，你已經很努力了'],
+  ],
   release3: [
     ['feeling_after', '之後的感受', ''],
     ['next_action', '下一步', '放下之後想做的一件事'],
@@ -40,14 +43,25 @@ const FORMS = {
     ['next_action', '計畫／下一步', '朝它走的一小步'],
   ],
 };
-// 釋放的引導提問（自己寫的；照順序慢慢問自己）
-const RELEASE_PROMPTS = [
-  '先不推開它：可以讓這個感受在這裡待一會兒嗎？',
-  '它底下藏著哪一種想要？可以把那個想要鬆開一點點嗎？',
-  '如果可以放下，你願意放下嗎？',
-  '什麼時候放下？——此刻也可以。',
-  '放下了就按一下 +1，再感覺一次，還有剩下的嗎？',
-];
+// 釋放的流程（20261208 回饋 de76f7b6：原本的「放下一次 +1」按了沒感覺，改成一輪一輪記強度）。
+// 依據：把感受說出來（affect labeling，Lieberman 2007）、RAIN（Tara Brach：認出、允許、探索、善待）、
+// ACT 認知脫鉤（「我注意到我有…」）、DBT 查證事實與相反行動。只是自我整理的引導，不是治療。
+const RELEASE_ROUND_PROMPT = '先不推開它，讓它在身體裡待一會兒。它底下的那個想要，可以鬆開一點點嗎？如果可以，就讓它走一點。';
+const NEXT_HINT = {
+  default: '放下之後想做的一件事',
+  too_strong: '做一件和衝動相反的小事：想躲起來 → 傳一則訊息給朋友；想反擊 → 先離開座位走一圈',
+};
+
+/** 「我注意到，我有＿＿的感覺」：點選的情緒組成一句話（只是畫面，不存） */
+const noticeLine = (emotions) => (emotions.length
+  ? `我注意到，我有<b>${emotions.map(esc).join('、')}</b>的感覺。`
+  : '點選上面的情緒，這裡會變成一句「我注意到，我有…的感覺」，說出來或在心裡唸一次。');
+
+/** 強度一路下來：開始 → 每一輪 */
+const roundsChain = (before, rounds) => {
+  const xs = [before == null ? '?' : before, ...rounds];
+  return rounds.length || before != null ? xs.map((v, i) => `<span class="rf-r${i ? '' : ' is-start'}">${v}</span>`).join('<i aria-hidden="true">→</i>') : '';
+};
 
 function loadFilter() {
   try { return { kind: '', q: '', from: '', to: '', ...JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'), q: '' }; } catch { return { kind: '', q: '', from: '', to: '' }; }
@@ -152,6 +166,8 @@ export function mountReflect(root) {
     const kind = r.kind;
     const isRelease = kind === 'release';
     const known = new Set(Object.values(data.REFLECT_EMOTIONS).flat());
+    const rounds = data.releaseRounds(r);
+    const legacyCount = rounds.length ? 0 : (r.release_count || 0);
     dlg.innerHTML = `
       <form class="rf-form rf-k-${kind}" novalidate>
         <div class="rf-form-head">
@@ -165,7 +181,7 @@ export function mountReflect(root) {
             <div class="rf-wants">${Object.entries(data.REFLECT_WANTS).map(([k, label]) =>
               `<button type="button" class="rf-chip rf-want" data-want="${k}" aria-pressed="${r.wants.includes(k)}">${label}</button>`).join('')}</div>
           </fieldset>
-          <fieldset class="rf-group"><legend>點選現在的情緒（可複選，也可以自己寫）</legend>
+          <fieldset class="rf-group"><legend>說出來：點選現在的情緒（可複選，也可以自己寫）</legend>
             ${Object.entries(data.REFLECT_EMOTIONS).map(([k, words]) => `
               <div class="rf-emo-g"><span class="rf-emo-k">${data.REFLECT_WANTS[k]}</span>
                 <div class="rf-emos">${words.map((w) => `<button type="button" class="rf-chip" data-emo="${esc(w)}" aria-pressed="${r.emotions.includes(w)}">${esc(w)}</button>`).join('')}</div></div>`).join('')}
@@ -173,18 +189,28 @@ export function mountReflect(root) {
             <div class="rf-own-add"><input id="rf-own-in" maxlength="20" placeholder="其他情緒，例如：空虛" aria-label="自己輸入情緒">
               <button type="button" class="btn-ghost" id="rf-own-btn">加入</button></div>
           </fieldset>
+          <p class="rf-notice" id="rf-notice" aria-live="polite">${noticeLine(r.emotions)}</p>
           ${fieldsHTML(r, FORMS.release2)}
+          <fieldset class="rf-group"><legend>查證：這個感覺的強度，和事實相符嗎？</legend>
+            <p class="sub">只看發生了什麼；我自己補上的故事先放一邊。</p>
+            <div class="rf-wants">${Object.entries(data.REFLECT_FIT).map(([k, label]) =>
+              `<button type="button" class="rf-chip" data-fit="${k}" aria-pressed="${r.fields.fit === k}">${label}</button>`).join('')}</div>
+          </fieldset>
           <div class="rf-guide">
-            <ol>${RELEASE_PROMPTS.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
-            <div class="rf-counter">
-              <button type="button" class="btn-ghost rf-minus" data-count="-1" aria-label="放下次數減一">−</button>
-              <output class="rf-count" aria-live="polite"><b id="rf-count">${r.release_count || 0}</b><small>次放下</small></output>
-              <button type="button" class="btn-primary rf-plus" data-count="1">放下一次 +1</button>
-            </div>
             ${scaleHTML('intensity_before', '開始時的強度', r.intensity_before ?? null)}
-            ${scaleHTML('intensity_after', '結束時的強度', r.intensity_after ?? null)}
-            <p class="sub rf-scale-note">0 平靜～10 最強烈</p>
+            <p class="rf-round-prompt">${esc(RELEASE_ROUND_PROMPT)}</p>
+            <div class="rf-rounds">
+              <span class="rf-chain" id="rf-chain" aria-live="polite">${roundsChain(r.intensity_before ?? null, rounds)}</span>
+              <span class="rf-count" id="rf-count-line">${rounds.length ? `放下 <b>${rounds.length}</b> 輪` : legacyCount ? `以前記的：放下 ${legacyCount} 次` : ''}</span>
+            </div>
+            <div class="rf-round-act">
+              <button type="button" class="btn-primary" id="rf-round">放下了一輪</button>
+              <button type="button" class="btn-ghost" id="rf-undo" ${rounds.length ? '' : 'hidden'}>↶ 拿掉上一輪</button>
+            </div>
+            <div class="rf-round-ask" id="rf-round-ask" hidden>${scaleHTML('round', '現在還剩幾分？', null)}</div>
+            <p class="sub rf-scale-note">0 平靜～10 最強烈。每放下一輪就點一次現在的分數，看它一路降下來；不降也沒關係，再感覺一次就好。</p>
           </div>
+          ${fieldsHTML(r, FORMS.release3a)}
           ${fieldsHTML(r, FORMS.release3)}
           <fieldset class="rf-group"><legend>順便記下這天的心情？（可不選；和好時光日誌、年度手帳同一份）</legend>
             <div class="mood-pick" id="rf-mood">${[1, 2, 3, 4, 5].map((v) =>
@@ -207,6 +233,18 @@ export function mountReflect(root) {
         : '<span class="sub">（還沒有）</span>';
     };
     renderOwn();
+    if (isRelease && r.fields.fit === 'too_strong' && f.elements.next_action) f.elements.next_action.placeholder = NEXT_HINT.too_strong;
+    const renderRounds = (bump = false) => {
+      const chain = $('#rf-chain', dlg);
+      if (!chain) return;
+      chain.innerHTML = roundsChain(r.intensity_before ?? null, rounds);
+      $('#rf-count-line', dlg).innerHTML = rounds.length ? `放下 <b>${rounds.length}</b> 輪` : legacyCount ? `以前記的：放下 ${legacyCount} 次` : '';
+      $('#rf-undo', dlg).hidden = !rounds.length;
+      if (bump) {
+        const last = chain.lastElementChild;
+        last?.classList.add('rf-bump');
+      }
+    };
     const addOwn = () => {
       const inp = $('#rf-own-in', dlg);
       const w = inp.value.trim();
@@ -235,24 +273,40 @@ export function mountReflect(root) {
         r.emotions = on ? [...r.emotions, w] : r.emotions.filter((x) => x !== w);
         dlg.querySelectorAll(`[data-emo="${CSS.escape(w)}"]`).forEach((b) => b.setAttribute('aria-pressed', String(on)));
         if (!known.has(w)) renderOwn();
+        const nl = $('#rf-notice', dlg);
+        if (nl) nl.innerHTML = noticeLine(r.emotions);
         return;
       }
-      const cnt = e.target.closest('[data-count]');
-      if (cnt) {
-        r.release_count = Math.max(0, (r.release_count || 0) + Number(cnt.dataset.count));
-        const b = $('#rf-count', dlg);
-        b.textContent = r.release_count;
-        b.classList.remove('rf-bump');
-        void b.offsetWidth; // 重新觸發小小的強調動態
-        b.classList.add('rf-bump');
+      const fit = e.target.closest('[data-fit]');
+      if (fit) {
+        r.fields.fit = r.fields.fit === fit.dataset.fit ? '' : fit.dataset.fit;
+        dlg.querySelectorAll('[data-fit]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fit === r.fields.fit)));
+        const na = f.elements.next_action;
+        if (na) na.placeholder = NEXT_HINT[r.fields.fit === 'too_strong' ? 'too_strong' : 'default'];
         return;
       }
+      if (e.target.closest('#rf-round')) {
+        const ask = $('#rf-round-ask', dlg);
+        ask.hidden = false;
+        ask.querySelector('button')?.focus();
+        return;
+      }
+      if (e.target.closest('#rf-undo')) { rounds.pop(); renderRounds(); return; }
       const sc = e.target.closest('[data-scale] button');
       if (sc) {
         const name = sc.parentElement.dataset.scale;
         const v = Number(sc.dataset.v);
+        if (name === 'round') {
+          if (rounds.length >= data.RELEASE_MAX_ROUNDS) { toast(`一張便籤最多記 ${data.RELEASE_MAX_ROUNDS} 輪`, true); return; }
+          rounds.push(v);
+          $('#rf-round-ask', dlg).hidden = true;
+          renderRounds(true);
+          $('#rf-round', dlg)?.focus();
+          return;
+        }
         r[name] = r[name] === v ? null : v;
         sc.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === r[name])));
+        if (name === 'intensity_before') renderRounds();
         return;
       }
       const md = e.target.closest('#rf-mood button');
@@ -270,9 +324,13 @@ export function mountReflect(root) {
       const fd = new FormData(f);
       const fields = {};
       for (const [k, v] of fd) if (k.startsWith('f.')) fields[k.slice(2)] = v;
+      if (isRelease) {
+        if (r.fields.fit) fields.fit = r.fields.fit;
+        fields.rounds = [...rounds];
+      }
       const row = { ...r, entry_date: fd.get('entry_date'), event: fd.get('event'), fields,
         feeling_after: fd.get('feeling_after'), next_action: fd.get('next_action') };
-      const btn = $('.btn-primary:not(.rf-plus)', f);
+      const btn = $('.rf-actions .btn-primary', f);
       btn.disabled = true;
       try {
         await data.saveReflection(row);
@@ -339,7 +397,7 @@ export function mountReflect(root) {
       <div class="rf-stats-head"><h2 id="rf-stats-h">近 30 天</h2><span class="sub">${s.from.replaceAll('-', '/')} ～ ${s.to.replaceAll('-', '/')}</span></div>
       <div class="rf-sum">
         <div><b>${s.total}</b><span>張便籤</span><small>${Object.entries(s.byKind).filter(([, n]) => n).map(([k, n]) => `${data.REFLECT_KINDS[k]} ${n}`).join('・') || '還沒有'}</small></div>
-        <div><b>${rel.times}</b><span>次放下</span><small>釋放便籤的 +1 合計</small></div>
+        <div><b>${rel.times}</b><span>輪放下</span><small>釋放便籤放下的輪數合計</small></div>
         <div><b>${rel.n ? `${rel.before}<i aria-hidden="true">→</i>${rel.after}` : '—'}</b><span>釋放前後強度</span>
           <small>${rel.n ? `平均${rel.drop > 0 ? `下降 ${rel.drop}` : rel.drop < 0 ? `上升 ${-rel.drop}` : '沒有變化'}（${rel.n} 張有填前後）` : '開始、結束都填強度才會算'}</small></div>
       </div>
@@ -352,10 +410,15 @@ export function mountReflect(root) {
     const meta = [];
     if (r.kind === 'release') {
       if (r.wants?.length) meta.push(r.wants.map((w) => data.REFLECT_WANTS[w]).join('・'));
-      if (r.intensity_before != null || r.intensity_after != null) meta.push(`強度 ${r.intensity_before ?? '?'} → ${r.intensity_after ?? '?'}`);
-      if (r.release_count) meta.push(`放下 ${r.release_count} 次`);
+      const rounds = data.releaseRounds(r);
+      if (rounds.length) meta.push(`強度 ${[r.intensity_before ?? '?', ...rounds].join(' → ')}`, `放下 ${rounds.length} 輪`);
+      else {
+        if (r.intensity_before != null || r.intensity_after != null) meta.push(`強度 ${r.intensity_before ?? '?'} → ${r.intensity_after ?? '?'}`);
+        if (r.release_count) meta.push(`放下 ${r.release_count} 次`);
+      }
+      if (r.fields?.fit) meta.push(`查證：${data.REFLECT_FIT[r.fields.fit] || ''}`);
     }
-    const peek = r.kind === 'mindshift' ? r.fields?.imagined : r.kind === 'allow' ? r.fields?.but : r.fields?.body;
+    const peek = r.kind === 'mindshift' ? r.fields?.imagined : r.kind === 'allow' ? r.fields?.but : (r.fields?.nurture ? `對自己說：${r.fields.nurture}` : r.fields?.body);
     return `
       <li class="rf-item rf-k-${r.kind}" data-id="${r.id}">
         <span class="rf-day"><b>${r.entry_date.slice(5).replace('-', '/')}</b><small>${r.entry_date.slice(0, 4)}</small></span>
