@@ -1,8 +1,8 @@
 // 任務列（任務管理與總覽共用）
-import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612090114';
-import { state } from '../store.js?v=202612090114';
-import { taskDay, isOpen, isWaiting, waitingDays } from '../data.js?v=202612090114';
-import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612090114';
+import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612162314';
+import { state } from '../store.js?v=202612162314';
+import { taskDay, isOpen, isWaiting, waitingDays } from '../data.js?v=202612162314';
+import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612162314';
 
 /**
  * @param {object} t 任務
@@ -29,7 +29,7 @@ export function taskItemHTML(t, areasById, { actions = true, draggable = false, 
     <input type="checkbox" class="task-done" ${done ? 'checked' : ''} aria-label="標記完成：${esc(t.title)}">
     <button class="star ${t.starred ? 'on' : ''}" data-act="star" aria-pressed="${t.starred}" aria-label="星標" title="星標">${t.starred ? '★' : '☆'}</button>
     <div class="task-main">
-      <div class="task-title"><span class="tt">${esc(t.title)}</span></div>
+      <div class="task-title"><button type="button" class="tt tt-btn" data-act="edit" title="打開編輯（可在裡面開始計時、修改計時）">${esc(t.title)}</button></div>
       <div class="task-meta">
         ${areaChip(areasById[t.area_id])}
         ${t.project_id && state.projects.find((p) => p.id === t.project_id) ? `<a class="proj-chip" href="#/projects/${t.project_id}" title="打開專案頁">📁 ${esc(state.projects.find((p) => p.id === t.project_id).name)}</a>` : ''}

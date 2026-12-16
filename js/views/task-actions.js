@@ -1,8 +1,8 @@
 // 任務列上的操作（完成、星標、編輯、刪除），任務管理與總覽共用
-import * as data from '../data.js?v=202612090114';
-import { state, refreshTasks } from '../store.js?v=202612090114';
-import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612090114';
-import { toLocalInput, fromLocalInput, today, formatShort, localDate } from '../dates.js?v=202612090114';
+import * as data from '../data.js?v=202612162314';
+import { state, refreshTasks } from '../store.js?v=202612162314';
+import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612162314';
+import { toLocalInput, fromLocalInput, today, formatShort, localDate, formatHMS, formatClock } from '../dates.js?v=202612162314';
 
 async function run(fn, okMsg) {
   try {
@@ -134,6 +134,95 @@ export async function resolveWorkTags({ type, project }) {
   return { work_type_id: t?.id || null, work_project_tag_id: p?.id || null };
 }
 
+/**
+ * 20261216 回饋 e96b1450、5bef4c0a：編輯視窗裡的計時——開始／暫停，並列出這件任務的計時紀錄，每筆可修改開始與結束
+ * （忘記關的，把結束時間改成實際停下的時間）。改完都走 data.updateEntry，用時由資料庫觸發器重算。
+ */
+function mountEditorTimer(box, task, form) {
+  if (!box) return;
+  let entries = null;
+  let editing = null;
+  const hm = (iso) => new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const render = () => {
+    if (!box.isConnected) return;
+    const run = state.running?.task_id === task.id ? state.running : null;
+    const open = data.isOpen(task);
+    const list = entries || [];
+    const total = list.filter((e) => e.ended_at).reduce((n, e) => n + data.entrySeconds(e), 0);
+    const row = (e) => {
+      if (editing === e.id) {
+        return `<li class="te-entry editing" data-entry="${e.id}">
+          <label>開始<input type="datetime-local" data-f="start" value="${toLocalInput(e.started_at)}"></label>
+          <label>結束<input type="datetime-local" data-f="end" value="${e.ended_at ? toLocalInput(e.ended_at) : ''}"></label>
+          ${e.ended_at ? '' : '<p class="sub">還在計時：填結束時間＝在那個時間停下（例如忘記關的，填實際做完的時間）；留白＝繼續計時。</p>'}
+          <span class="te-entry-act"><button type="button" class="btn-ghost" data-te="cancel">取消</button><button type="button" class="btn-primary" data-te="save">儲存</button></span></li>`;
+      }
+      return `<li class="te-entry" data-entry="${e.id}">
+        <span class="te-entry-t">${hm(e.started_at)}–${e.ended_at ? hm(e.ended_at).replace(/^.*?\s/, '') : '計時中'}</span>
+        <span class="sub">${e.ended_at ? formatHMS(data.entrySeconds(e)) : ''}${e.source === 'manual' ? '・補記' : ''}</span>
+        <span class="te-entry-act"><button type="button" class="btn-ghost" data-te="edit">修改</button>${e.ended_at ? '<button type="button" class="btn-ghost danger" data-te="del">刪除</button>' : ''}</span></li>`;
+    };
+    box.innerHTML = `
+      <div class="te-timer-row">
+        ${run ? `<span class="clock" data-since="${run.started_at}">${formatClock((Date.now() - new Date(run.started_at)) / 1000)}</span>
+          <button type="button" class="btn-timer on" data-te="pause">⏸ 暫停</button>`
+          : open ? '<button type="button" class="btn-timer" data-te="start">▶ 開始計時</button>' : ''}
+        <span class="sub">${entries == null ? '讀取計時紀錄…' : list.length ? `計時 ${list.length} 筆・合計 ${formatHMS(total)}` : '還沒有計時紀錄'}</span>
+      </div>
+      ${list.length ? `<details class="td-history te-entries" ${run || editing ? 'open' : ''}><summary>計時紀錄（忘記關可以按「修改」）</summary>
+        <ul>${list.map(row).join('')}</ul></details>` : ''}`;
+  };
+  const load = async () => {
+    try { entries = await data.listEntriesForTask(task.id); } catch { entries = []; }
+    render();
+  };
+  // 改了計時之後：重讀資料，任務狀態（待辦 → 進行中）同步到表單，免得按儲存時被改回去
+  const after = async (msg) => {
+    await refreshTasks();
+    const fresh = state.tasks.find((t) => t.id === task.id);
+    if (fresh) { task = fresh; if (form.status && form.status.value === 'todo' && fresh.status === 'doing') form.status.value = 'doing'; }
+    editing = null;
+    await load();
+    if (msg) toast(msg);
+  };
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault(); });
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-te]');
+    if (!b) return;
+    const act = b.dataset.te;
+    const li = b.closest('[data-entry]');
+    const entry = li && entries?.find((x) => x.id === li.dataset.entry);
+    try {
+      if (act === 'start') {
+        const running = state.running;
+        if (running) {
+          const other = state.tasks.find((t) => t.id === running.task_id);
+          if (!(await confirmDialog(`目前正在計時「${other?.title || '其他任務'}」。要先結束它，改計時「${task.title}」嗎？`, '切換計時'))) return;
+          await data.stopTimer(running);
+        }
+        await data.startTimer(task);
+        await after('開始計時');
+      } else if (act === 'pause') {
+        await data.stopTimer(state.running);
+        await after('已暫停，用時已記錄');
+      } else if (act === 'edit') { editing = entry.id; render(); li.parentElement.querySelector('.editing input')?.focus(); }
+      else if (act === 'cancel') { editing = null; render(); }
+      else if (act === 'save') {
+        const start = fromLocalInput(li.querySelector('[data-f=start]').value);
+        const end = fromLocalInput(li.querySelector('[data-f=end]').value);
+        await data.updateEntry(entry, start, end);
+        await after(!entry.ended_at && end ? '已在那個時間停止計時' : '已修改計時');
+      } else if (act === 'del') {
+        if (!(await confirmDialog('把這筆計時移到垃圾桶？用時會從任務扣掉，30 天內可在「數據與備份」還原。'))) return;
+        await data.deleteEntry(entry.id);
+        await after('已刪除這筆計時');
+      }
+    } catch (err) { toast(err.message, true); }
+  });
+  render();
+  load();
+}
+
 /** 20261121 改期歷程：原本哪天、每次改到哪天、原因（只讀） */
 function historyHTML(rows) {
   if (!rows?.length) return '';
@@ -172,6 +261,7 @@ export function openTaskEditor(task) {
   form.innerHTML = `
     <h2>編輯任務${task.case_no ? ` <span class="wb-case">${esc(task.case_no)}</span>` : ''}</h2>
     <label>任務名稱<input name="title" required value="${esc(task.title)}"></label>
+    <div class="te-timer" data-timer></div>
     <div class="row">
       <label>領域<select name="area_id">${state.areas.map((a) =>
         `<option value="${a.id}" ${a.id === task.area_id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
@@ -267,6 +357,7 @@ export function openTaskEditor(task) {
   dlg.showModal();
   $('input[name=title]', form).focus();
   fillAiEdits($('[data-ai-edits]', form), task.id);
+  mountEditorTimer($('[data-timer]', form), task, form);
 }
 
 /** 任務進度 memo：一則一筆、帶時間，新的在上 */

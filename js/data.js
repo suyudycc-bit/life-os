@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612090114';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612090114';
+import { supabase } from './supabase.js?v=202612162314';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612162314';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -261,6 +261,28 @@ export async function addManualEntry(task, startedISO, endedISO) {
   return must(await supabase.from('time_entries').insert({
     task_id: task.id, area_id: task.area_id, started_at: startedISO, ended_at: endedISO, source: 'manual',
   }).select().single());
+}
+
+/**
+ * 修改一筆計時的開始／結束（20261216 回饋 5bef4c0a：忘記關計時）。
+ * 進行中的可以只改開始、或填結束時間＝在那個時間停止；已結束的不能改回進行中。
+ * duration_sec 與任務 actual_sec 由資料庫觸發器重算（before/after update 都有）。
+ */
+export async function updateEntry(entry, startedISO, endedISO) {
+  if (!entry?.id) throw new Error('找不到這筆計時');
+  if (!startedISO) throw new Error('請填開始時間');
+  const now = new Date().toISOString();
+  if (startedISO > now) throw new Error('開始時間不能在未來');
+  if (!endedISO && entry.ended_at) throw new Error('已結束的計時請填結束時間');
+  if (endedISO) {
+    if (endedISO <= startedISO) throw new Error('結束時間要晚於開始時間');
+    if (endedISO > now) throw new Error('結束時間不能在未來');
+  }
+  let q = supabase.from('time_entries').update({ started_at: startedISO, ended_at: endedISO || null }).eq('id', entry.id);
+  if (!entry.ended_at) q = q.is('ended_at', null); // 避免別的裝置剛好按了暫停
+  const rows = must(await q.select('id'));
+  if (rows.length !== 1) throw new Error('這筆計時已經被改過了，請重新打開再試');
+  if (!entry.ended_at && endedISO) activityEnded({ task_id: entry.task_id, entry_id: entry.id });
 }
 
 export async function deleteEntry(id) {

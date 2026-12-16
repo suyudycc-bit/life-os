@@ -1,9 +1,9 @@
 // M5 每日復盤（Phase 3）：數字全讀 daily_summary 與當天 time_entries（唯讀）；只有文字欄是手寫存檔
 // 顯化規劃・階段一（20261108）：晚上多「里程碑／心想事成」「感恩」兩格；頁首顯示當天的今日身分與肯定語（和總覽同一筆 daily_reviews）
-import * as data from '../data.js?v=202612090114';
-import { state } from '../store.js?v=202612090114';
-import { $, esc, areaChip, linkify, foldList } from '../ui.js?v=202612090114';
-import { today, addDays, formatShort, formatHMS, formatSignedHMS } from '../dates.js?v=202612090114';
+import * as data from '../data.js?v=202612162314';
+import { state } from '../store.js?v=202612162314';
+import { $, esc, areaChip, linkify, foldList } from '../ui.js?v=202612162314';
+import { today, addDays, formatShort, formatHMS, formatSignedHMS } from '../dates.js?v=202612162314';
 
 const CHART_CDN = 'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/auto/+esm';
 let chartLib = null;
@@ -110,54 +110,11 @@ export function mountReview(root) {
   // 點歷史：跳出當天摘要框；框內可再「到這天編輯」
   $('#rv-history', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-day]');
-    if (b) openDigest(b.dataset.day);
-  });
-
-  async function openDigest(day) {
-    const dlg = $('#digest-dialog');
-    const wd = WEEKDAYS[new Date(`${day}T12:00:00+08:00`).getUTCDay()];
-    dlg.innerHTML = `<div class="digest"><h2>${formatShort(day)}（${wd}）好時光日誌</h2><p class="sub">載入中…</p></div>`;
-    dlg.showModal();
-    let review;
-    let entries;
-    try {
-      [review, entries] = await Promise.all([data.getReview(day), data.listEntriesOn(day)]);
-      entries = entries.filter((e) => !state.areasById[e.area_id]?.on_board);
-    } catch (err) {
-      dlg.querySelector('.sub').textContent = `讀取失敗：${err.message}`;
-      return;
-    }
-    const { done, open } = data.dayDigest(state.life.tasks, day); // 生活的復盤，不含工作看板的工作
-    const secByTask = {};
-    for (const e of entries.filter((x) => x.ended_at)) {
-      secByTask[e.task_id] = (secByTask[e.task_id] || 0) + data.entrySeconds(e);
-    }
-    const totalSec = Object.values(secByTask).reduce((n, v) => n + v, 0);
-    const taskLi = (t) => `<li>${areaChip(state.areasById[t.area_id])}<span class="dg-t">${esc(t.title)}</span>
-      ${secByTask[t.id] ? `<span class="sub">當天 ${formatHMS(secByTask[t.id])}</span>` : ''}</li>`;
-    const note = (k, label) => `<div class="dg-note"><h3>${label}</h3>
-      <p>${review?.[k]?.trim() ? linkify(review[k]) : '<span class="sub">（沒有寫）</span>'}</p></div>`;
-    dlg.innerHTML = `
-      <div class="digest">
-        <div class="day-head"><h2>${formatShort(day)}（${wd}）好時光日誌</h2><span class="sub">當天計時 ${formatHMS(totalSec)}</span></div>
-        <section><h3>進行中的任務 <span class="count">${open.length}</span></h3>
-          <ul class="dg-list">${open.length ? open.map(taskLi).join('') : '<li class="sub">沒有</li>'}</ul></section>
-        <section><h3>完成的任務 <span class="count">${done.length}</span></h3>
-          <ul class="dg-list done">${done.length ? done.map(taskLi).join('') : '<li class="sub">沒有</li>'}</ul></section>
-        ${INTENT_FIELDS.some(([k]) => review?.[k]?.trim()) ? `<section class="dg-intent">${INTENT_FIELDS.filter(([k]) => review[k]?.trim()).map(([k, label]) => `<p><b>${label}：</b>${esc(review[k])}</p>`).join('')}</section>` : ''}
-        <section class="dg-notes">${FIELDS.map(([k, label]) => note(k, label)).join('')}</section>
-        <div class="dialog-actions">
-          <button type="button" class="btn-ghost" data-close>關閉</button>
-          <button type="button" class="btn-primary" data-edit>到這天編輯</button>
-        </div>
-      </div>`;
-    dlg.querySelector('[data-close]').onclick = () => dlg.close();
-    dlg.querySelector('[data-edit]').onclick = () => {
-      dlg.close();
+    if (b) openDayDigest(b.dataset.day, (day) => {
       go(day);
       root.querySelector('#rv-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-  }
+    });
+  });
 
   // 心情／能量：點了立刻存（只寫這兩欄，不動三格筆記）
   $('.rv-mood', root).addEventListener('click', async (e) => {
@@ -340,5 +297,62 @@ export function mountReview(root) {
   // 任務或計時有變動（例如在別頁完成任務）時，重新讀這一天的彙總
   return function render() {
     if (ui.data) load();
+  };
+}
+
+/**
+ * 某一天的好時光日誌摘要框（唯讀）：心情／能量、進行中與完成的任務、計時紀錄、手寫的筆記。
+ * 日誌頁的歷史清單、日曆點日期（20261216 回饋 287bb115）共用。onEdit 沒給就跳到那天的日誌頁。
+ */
+export async function openDayDigest(day, onEdit = null) {
+  const dlg = $('#digest-dialog');
+  const wd = WEEKDAYS[new Date(`${day}T12:00:00+08:00`).getUTCDay()];
+  dlg.innerHTML = `<div class="digest"><h2>${formatShort(day)}（${wd}）好時光日誌</h2><p class="sub">載入中…</p></div>`;
+  dlg.showModal();
+  let review;
+  let entries;
+  try {
+    [review, entries] = await Promise.all([data.getReview(day), data.listEntriesOn(day)]);
+    entries = entries.filter((e) => !state.areasById[e.area_id]?.on_board);
+  } catch (err) {
+    dlg.querySelector('.sub').textContent = `讀取失敗：${err.message}`;
+    return;
+  }
+  const { done, open } = data.dayDigest(state.life.tasks, day); // 生活的復盤，不含工作看板的工作
+  const secByTask = {};
+  for (const e of entries.filter((x) => x.ended_at)) {
+    secByTask[e.task_id] = (secByTask[e.task_id] || 0) + data.entrySeconds(e);
+  }
+  const totalSec = Object.values(secByTask).reduce((n, v) => n + v, 0);
+  const taskLi = (t) => `<li>${areaChip(state.areasById[t.area_id])}<span class="dg-t">${esc(t.title)}</span>
+    ${secByTask[t.id] ? `<span class="sub">當天 ${formatHMS(secByTask[t.id])}</span>` : ''}</li>`;
+  const note = (k, label) => `<div class="dg-note"><h3>${label}</h3>
+    <p>${review?.[k]?.trim() ? linkify(review[k]) : '<span class="sub">（沒有寫）</span>'}</p></div>`;
+  // 20261216 回饋 287bb115：一併列出心情／能量與當天每一筆計時
+  const taskTitle = (id) => state.tasks.find((t) => t.id === id)?.title || '（已刪除的任務）';
+  const hm = (iso) => new Date(iso).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false });
+  const moodLine = [review?.mood ? `心情 ${review.mood}・${data.MOOD_LEVELS[review.mood]}` : '', review?.energy ? `能量 ${review.energy}` : ''].filter(Boolean).join('　');
+  dlg.innerHTML = `
+    <div class="digest">
+      <div class="day-head"><h2>${formatShort(day)}（${wd}）好時光日誌</h2><span class="sub">當天計時 ${formatHMS(totalSec)}</span></div>
+      <section><h3>進行中的任務 <span class="count">${open.length}</span></h3>
+        <ul class="dg-list">${open.length ? open.map(taskLi).join('') : '<li class="sub">沒有</li>'}</ul></section>
+      <section><h3>完成的任務 <span class="count">${done.length}</span></h3>
+        <ul class="dg-list done">${done.length ? done.map(taskLi).join('') : '<li class="sub">沒有</li>'}</ul></section>
+      <section><h3>計時紀錄 <span class="count">${entries.length}</span></h3>
+        <ul class="dg-list dg-entries">${entries.length ? entries.map((e) => `<li><span class="dg-time">${hm(e.started_at)}–${e.ended_at ? hm(e.ended_at) : '計時中'}</span>
+          <span class="dg-t">${esc(taskTitle(e.task_id))}</span><span class="sub">${e.ended_at ? formatHMS(data.entrySeconds(e)) : ''}${e.source === 'manual' ? '・補記' : ''}</span></li>`).join('') : '<li class="sub">沒有</li>'}</ul></section>
+      ${moodLine ? `<p class="dg-mood">${esc(moodLine)}</p>` : ''}
+      ${INTENT_FIELDS.some(([k]) => review?.[k]?.trim()) ? `<section class="dg-intent">${INTENT_FIELDS.filter(([k]) => review[k]?.trim()).map(([k, label]) => `<p><b>${label}：</b>${esc(review[k])}</p>`).join('')}</section>` : ''}
+      <section class="dg-notes">${FIELDS.map(([k, label]) => note(k, label)).join('')}</section>
+      <div class="dialog-actions">
+        <button type="button" class="btn-ghost" data-close>關閉</button>
+        <button type="button" class="btn-primary" data-edit>到這天編輯</button>
+      </div>
+    </div>`;
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  dlg.querySelector('[data-edit]').onclick = () => {
+    dlg.close();
+    if (onEdit) onEdit(day); else location.hash = `#/review/${day}`;
   };
 }

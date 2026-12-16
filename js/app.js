@@ -1,41 +1,42 @@
-import './frame-guard.js?v=202612090114'; // 資安 20261111（C）：被別的網站用 iframe 嵌入時不載入（必須排第一個）
-import { supabase, isMock, isLocalDevHost } from './supabase.js?v=202612090114';
-import * as data from './data.js?v=202612090114';
-import { state, loadAll, refreshTasks, subscribe, reset } from './store.js?v=202612090114';
-import { $, esc, toast, setNavBadge, isPreviewPath } from './ui.js?v=202612090114';
+import './frame-guard.js?v=202612162314'; // 資安 20261111（C）：被別的網站用 iframe 嵌入時不載入（必須排第一個）
+import { supabase, isMock, isLocalDevHost } from './supabase.js?v=202612162314';
+import * as data from './data.js?v=202612162314';
+import { state, loadAll, refreshTasks, subscribe, reset } from './store.js?v=202612162314';
+import { $, esc, toast, setNavBadge, isPreviewPath } from './ui.js?v=202612162314';
 export { setNavBadge }; // 20261106：其他模組也可以從 ui.js 直接 import
-import { mountOverview } from './views/overview.js?v=202612090114';
-import { mountTasks } from './views/tasks.js?v=202612090114';
-import { mountStats } from './views/stats.js?v=202612090114';
-import { mountCalendar } from './views/calendar.js?v=202612090114';
-import { mountReview } from './views/review.js?v=202612090114';
-import { mountNotes } from './views/notes.js?v=202612090114';
-import { mountMedia } from './views/media.js?v=202612090114';
-import { mountHabits } from './views/habits.js?v=202612090114';
-import { mountProjects } from './views/projects.js?v=202612090114';
-import { mountBackup } from './views/backup.js?v=202612090114';
-import { mountWorkBoard } from './views/workboard.js?v=202612090114';
-import { mountGuide } from './views/guide.js?v=202612090114';
-import { mountMonth } from './views/month.js?v=202612090114';
-import { mountBucket } from './views/bucket.js?v=202612090114';
-import { mountYear } from './views/year.js?v=202612090114';
-import { mountContacts } from './views/contacts.js?v=202612090114';
-import { mountInbox } from './views/inbox.js?v=202612090114';
-import { mountTags } from './views/tags.js?v=202612090114';
-import { mountReflect } from './views/reflect.js?v=202612090114';
-import { mountFeedback, openFeedbackDialog } from './views/feedback.js?v=202612090114';
-import { mountQuotes } from './views/quotes-book.js?v=202612090114';
-import { mountTools } from './views/tools.js?v=202612090114';
-import { mountHealth } from './views/health.js?v=202612090114';
-import { mountWeeks } from './views/weeks.js?v=202612090114';
-import { mountWeeklyReview } from './views/weekly-review.js?v=202612090114';
-import { openRemindDialog, registerServiceWorker } from './views/reminders.js?v=202612090114';
-import { initEnergyPrompt } from './views/energy.js?v=202612090114';
-import { initPostponePrompt } from './views/postpone.js?v=202612090114';
-import { formatClock, formatHMS } from './dates.js?v=202612090114';
-import { pageEnter, watchStatNumbers } from './motion.js?v=202612090114';
-import { initAccount, openForgotPassword, watchRecovery } from './account.js?v=202612090114';
-import { initTheme } from './theme.js?v=202612090114';
+import { mountOverview } from './views/overview.js?v=202612162314';
+import { mountTasks } from './views/tasks.js?v=202612162314';
+import { openTaskEditor } from './views/task-actions.js?v=202612162314';
+import { mountStats } from './views/stats.js?v=202612162314';
+import { mountCalendar } from './views/calendar.js?v=202612162314';
+import { mountReview } from './views/review.js?v=202612162314';
+import { mountNotes } from './views/notes.js?v=202612162314';
+import { mountMedia } from './views/media.js?v=202612162314';
+import { mountHabits } from './views/habits.js?v=202612162314';
+import { mountProjects } from './views/projects.js?v=202612162314';
+import { mountBackup } from './views/backup.js?v=202612162314';
+import { mountWorkBoard } from './views/workboard.js?v=202612162314';
+import { mountGuide } from './views/guide.js?v=202612162314';
+import { mountMonth } from './views/month.js?v=202612162314';
+import { mountBucket } from './views/bucket.js?v=202612162314';
+import { mountYear } from './views/year.js?v=202612162314';
+import { mountContacts } from './views/contacts.js?v=202612162314';
+import { mountInbox } from './views/inbox.js?v=202612162314';
+import { mountTags } from './views/tags.js?v=202612162314';
+import { mountReflect } from './views/reflect.js?v=202612162314';
+import { mountFeedback, openFeedbackDialog } from './views/feedback.js?v=202612162314';
+import { mountQuotes } from './views/quotes-book.js?v=202612162314';
+import { mountTools } from './views/tools.js?v=202612162314';
+import { mountHealth } from './views/health.js?v=202612162314';
+import { mountWeeks } from './views/weeks.js?v=202612162314';
+import { mountWeeklyReview } from './views/weekly-review.js?v=202612162314';
+import { openRemindDialog, registerServiceWorker } from './views/reminders.js?v=202612162314';
+import { initEnergyPrompt } from './views/energy.js?v=202612162314';
+import { initPostponePrompt } from './views/postpone.js?v=202612162314';
+import { formatClock, formatHMS } from './dates.js?v=202612162314';
+import { pageEnter, watchStatNumbers } from './motion.js?v=202612162314';
+import { initAccount, openForgotPassword, watchRecovery } from './account.js?v=202612162314';
+import { initTheme } from './theme.js?v=202612162314';
 
 // 左側選單 8 項（docs/00）；尚未實作的模組標示預計 Phase
 // 選單圖示：24×24、1.6 筆畫的線條圖（樣式見 .icon）
@@ -189,9 +190,10 @@ function updateRunningBar() {
   const task = state.tasks.find((t) => t.id === r.task_id);
   bar.innerHTML = `
     <div class="rb-label">計時中</div>
-    <a class="rb-title" href="#/tasks">${esc(task?.title || '（已刪除的任務）')}</a>
+    <button type="button" class="rb-title" id="rb-open" title="打開任務：可修改這次計時的開始、結束（忘記關的時候）">${esc(task?.title || '（已刪除的任務）')}</button>
     <div class="rb-row"><span class="clock" data-since="${r.started_at}">${formatClock((Date.now() - new Date(r.started_at)) / 1000)}</span>
       <button class="btn-timer on" id="rb-pause" aria-label="暫停計時">⏸<span class="rb-txt"> 暫停</span></button></div>`;
+  $('#rb-open').onclick = () => { if (task) openTaskEditor(task); else location.hash = '#/tasks'; };
   $('#rb-pause').onclick = async () => {
     try {
       await data.stopTimer(r);
@@ -338,7 +340,7 @@ async function showApp(session) {
     await loadAll();
     if (stale()) return;
     if (isMock) {
-      const { seedDemoTasks } = await import('./dev/mock-supabase.js?v=202612090114');
+      const { seedDemoTasks } = await import('./dev/mock-supabase.js?v=202612162314');
       await seedDemoTasks(supabase, state.areas);
       await refreshTasks();
     }
