@@ -1,18 +1,18 @@
 // M1 總覽（Phase 1：今日完成率、今日待辦數、最重要 3 件事、今日待辦清單）
-import * as data from '../data.js?v=202612162314';
-import { state } from '../store.js?v=202612162314';
-import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612162314';
-import { refreshNotes, refreshTasks } from '../store.js?v=202612162314';
-import { habitRowHTML, bindHabitDays } from './habits.js?v=202612162314';
-import { openNoteDialog } from './notes.js?v=202612162314';
-import { openExternalEvent, extTime } from './google-sync.js?v=202612162314';
-import { today, formatShort, localDate, addDays } from '../dates.js?v=202612162314';
-import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612162314';
-import { taskItemHTML } from './task-item.js?v=202612162314';
-import { bindTaskList } from './task-actions.js?v=202612162314';
-import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612162314';
-import { saveInboxFilter } from './inbox.js?v=202612162314';
-import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612162314';
+import * as data from '../data.js?v=202612191421';
+import { state } from '../store.js?v=202612191421';
+import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612191421';
+import { refreshNotes, refreshTasks } from '../store.js?v=202612191421';
+import { habitRowHTML, bindHabitDays } from './habits.js?v=202612191421';
+import { openNoteDialog } from './notes.js?v=202612191421';
+import { openExternalEvent, extTime } from './google-sync.js?v=202612191421';
+import { today, formatShort, localDate, addDays } from '../dates.js?v=202612191421';
+import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612191421';
+import { taskItemHTML } from './task-item.js?v=202612191421';
+import { bindTaskList } from './task-actions.js?v=202612191421';
+import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612191421';
+import { saveInboxFilter } from './inbox.js?v=202612191421';
+import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612191421';
 
 // 「第一次使用？」提示：這台裝置第一次打開（整個頁面載入期間都算），或還沒有任何任務時顯示；
 // 按 ✕ 後不再出現（記在這台裝置的瀏覽器）。在模組層讀一次，避免總覽重掛載時把「第一次」吃掉。
@@ -46,10 +46,11 @@ export function mountOverview(root) {
       <div class="ovi-grid">
         <form class="ovi-form" id="ov-intent-form" autocomplete="off">
           <label class="ovi-row"><span class="ovi-k">今日身分</span>
-            <input name="identity" maxlength="200" placeholder="今天我是……" aria-describedby="ovi-hint"></label>
-          <p class="ovi-hint sub" id="ovi-hint"></p>
+            <input name="identity" maxlength="200" placeholder="今天我是……"></label>
+          <div class="ovi-sug" data-sug="identity" role="group" aria-label="今日身分的建議"></div>
           <label class="ovi-row"><span class="ovi-k">肯定語</span>
             <input name="affirmation" maxlength="200" placeholder="對自己說一句肯定的話"></label>
+          <div class="ovi-sug" data-sug="affirmation" role="group" aria-label="肯定語的建議"></div>
         </form>
       </div>
     </section>
@@ -191,7 +192,6 @@ export function mountOverview(root) {
   // ===== 顯化規劃・今天的我（20261108）：今日身分、肯定語存在當天的 daily_reviews（只寫這兩欄）=====
   const intentForm = $('#ov-intent-form', root);
   const intentSave = $('#ov-intent-save', root);
-  const hintEl = $('#ovi-hint', root);
   let intentDay = null;      // 目前顯示的是哪一天
   let intentDirtyDay = null; // 有沒存的輸入時，是哪一天的
   const intentDirty = new Set();
@@ -219,29 +219,56 @@ export function mountOverview(root) {
       intentTimer = setTimeout(flushIntent, 3000);
     }
   }
-  function renderHint() {
-    const empty = !intentForm.elements.identity.value.trim();
-    intentForm.elements.identity.placeholder = vision ? vision : '今天我是……';
-    if (!empty) { hintEl.hidden = true; return; }
-    hintEl.hidden = false;
-    hintEl.innerHTML = vision
-      ? `淡色字是你在年度手帳寫的終點身分。<button type="button" class="btn-ghost" id="ovi-use">帶入</button>`
-      : '還沒有年度的終點身分，可到<a href="#/year">年度手帳</a>寫下你想成為的人。';
+  // 20261219 回饋 585572a8：還沒寫時直接列建議，點一下就填好並儲存；填了就收起，按「換一個」再打開
+  const SUG_SHOW = 4;
+  const sugFrom = { identity: 0, affirmation: 0 }; // 從第幾個建議開始列（「換一批」往後移）
+  const sugOpen = new Set();                       // 已經填了、但按了「換一個」的欄位
+  let pastReviews = [];
+  function renderSuggest() {
+    const all = data.intentSuggestions({ day: intentDay || today(), vision, reviews: pastReviews, tasks: state.life.tasks, areasById: state.areasById });
+    for (const key of data.REVIEW_INTENT_KEYS) {
+      const box = $(`[data-sug=${key}]`, intentForm);
+      const now = intentForm.elements[key].value.trim();
+      let html;
+      if (now && !sugOpen.has(key)) html = '<button type="button" class="btn-ghost" data-sug-open>換一個</button>';
+      else {
+        const xs = all[key];
+        const n = Math.min(SUG_SHOW, xs.length);
+        const shown = Array.from({ length: n }, (_, i) => xs[(sugFrom[key] + i) % xs.length]);
+        html = `${shown.map((x) => `<button type="button" class="rf-chip" data-sug-pick="${esc(x)}" aria-pressed="${x === now}">${esc(x)}</button>`).join('')}
+          ${xs.length > SUG_SHOW ? '<button type="button" class="btn-ghost" data-sug-more>換一批</button>' : ''}`;
+      }
+      if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; } // 沒變就不重畫，免得鍵盤焦點跑掉
+    }
   }
-  hintEl.addEventListener('click', (e) => {
-    if (!e.target.closest('#ovi-use') || !vision) return;
-    const input = intentForm.elements.identity;
-    input.value = vision;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    flushIntent();
-    input.focus();
+  intentForm.addEventListener('click', (e) => {
+    const box = e.target.closest('[data-sug]');
+    if (!box) return;
+    const key = box.dataset.sug;
+    const pick = e.target.closest('[data-sug-pick]');
+    if (pick) {
+      const input = intentForm.elements[key];
+      input.value = pick.dataset.sugPick;
+      sugOpen.delete(key);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      flushIntent();
+      box.querySelector('button')?.focus();
+    } else if (e.target.closest('[data-sug-open]')) {
+      sugOpen.add(key);
+      renderSuggest();
+      box.querySelector('button')?.focus();
+    } else if (e.target.closest('[data-sug-more]')) {
+      sugFrom[key] += SUG_SHOW;
+      renderSuggest();
+      box.querySelector('[data-sug-more]')?.focus();
+    }
   });
   intentForm.addEventListener('input', (e) => {
     if (!e.target.name) return;
     intentDirtyDay = intentDay || today();
     intentDirty.add(e.target.name);
     intentSave.textContent = '編輯中…';
-    if (e.target.name === 'identity') renderHint();
+    renderSuggest();
     clearTimeout(intentTimer);
     intentTimer = setTimeout(flushIntent, INTENT_SAVE_DELAY);
   });
@@ -252,19 +279,22 @@ export function mountOverview(root) {
     await flushIntent(); // 換日前先把前一天沒存的存好
     const seq = ++intentSeq;
     const year = day.slice(0, 4);
-    const [review, pr] = await Promise.all([
+    const [review, recent, pr] = await Promise.all([
       data.getReview(day).catch(() => null),
+      data.listReviewsSince(addDays(day, -30)).catch(() => []),
       visionYear === year ? Promise.resolve(undefined) : data.getPeriodReview(year).catch(() => null),
     ]);
     if (seq !== intentSeq || !intentForm.isConnected) return;
     if (pr !== undefined) { vision = pr?.vision_identity?.trim() || null; visionYear = year; }
+    pastReviews = recent;
     const changed = intentDay !== day;
+    if (changed) { sugOpen.clear(); sugFrom.identity = sugFrom.affirmation = 0; }
     intentDay = day;
     if (changed || (!intentDirty.size && !intentForm.contains(document.activeElement))) {
       for (const k of data.REVIEW_INTENT_KEYS) intentForm.elements[k].value = review?.[k] || '';
       intentSave.textContent = '';
     }
-    renderHint();
+    renderSuggest();
   }
   // 20261113（回饋 8362c3df）：總覽不再放「身分主線任務」；主線仍在年度手帳、專案卡片的「★主線」標記
 
@@ -458,6 +488,7 @@ export function mountOverview(root) {
     if (lifeWeekFor !== day) { lifeWeekFor = day; loadLifeWeek(day); }
     if (quoteDay !== day) { quoteDay = day; card = dailyCardOf(day, myQuotes, mediaTitleOf); showQuote(); showDaily(day); }
     if (intentDay !== day && intentLoading !== day) { intentLoading = day; loadIntent(day).finally(() => { intentLoading = null; }); }
+    if (intentDay === day) renderSuggest(); // 今天的任務變了，建議跟著變
     renderOverdue(day);
     renderWaiting(day);
     if (aiDay !== day) { aiDay = day; loadAi(); }
@@ -477,7 +508,7 @@ export function mountOverview(root) {
     $('#ov-time-note', root).textContent = live ? '含進行中的計時（即時）' : '今天的計時加總';
     $('#ov-top3', root).innerHTML = top3.length
       ? top3.map((t) => taskItemHTML(t, state.areasById, { actions: false, memos: state.memosByTask[t.id], running: state.running })).join('')
-      : '<li class="empty">在任務上點 ☆ 星標，最重要的事就會出現在這裡。</li>';
+      : '<li class="empty">在今天的任務上點 ☆ 星標，就會出現在這裡。</li>';
     $('#ov-list', root).innerHTML = todo.length
       ? todo.map((t) => taskItemHTML(t, state.areasById, { actions: false, memos: state.memosByTask[t.id], running: state.running })).join('')
       : '<li class="empty">今天沒有待辦了，到「任務管理」新增或安排一件事吧。</li>';

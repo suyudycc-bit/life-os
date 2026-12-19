@@ -1788,8 +1788,9 @@ dialog .tg-pick label.check { flex-direction: row; align-items: flex-start; colo
 }
 .ovi-row input:focus { outline: none; border-bottom: 1.5px solid var(--ink); background: color-mix(in srgb, var(--paper-hi) 70%, transparent); }
 .ovi-row input::placeholder { color: var(--mute); }
-.ovi-hint { margin: 0 0 4px; font-size: 13px; }
-.ovi-hint .btn-ghost { font-size: 13px; padding: 1px 8px; margin-left: 4px; }
+.ovi-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; }
+.ovi-sug .rf-chip { text-align: left; white-space: normal; }
+.ovi-sug .btn-ghost { font-size: 13px; }
 .ovi-main { min-width: 0; }
 .ovi-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ovi-step { display: flex; gap: 8px; align-items: flex-start; background: var(--hl); border-radius: 2px; padding: 7px 10px; font-size: 14px; }

@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612162314';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612162314';
+import { supabase } from './supabase.js?v=202612191421';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612191421';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -1378,11 +1378,44 @@ export function openCount(tasks) {
 export function todayOverview(tasks, day = today()) {
   const due = tasks.filter((t) => isDueOn(t, day));
   const todo = due.filter(isOpen).sort(compareTasks);
-  // 今日最重要的 3 件事：未完成的星標任務，今天到期者優先
-  const top3 = tasks.filter((t) => t.starred && isOpen(t))
-    .sort((a, b) => (isDueOn(b, day) - isDueOn(a, day)) || compareTasks(a, b))
-    .slice(0, 3);
+  // 今日最重要的 3 件事：今天到期或排在今天、未完成的星標任務（20261219 回饋 b43f74f7：其他天的星標不列）
+  const top3 = todo.filter((t) => t.starred).slice(0, 3);
   return { todo, top3 };
+}
+
+// ===== 「今天的我」建議選項（20261219 回饋 585572a8：自己想不出來，要能直接挑）=====
+// 句子依領域類型（areas.kind）分組；只是輸入輔助，挑了才寫進當天的 daily_reviews
+const INTENT_IDEAS = {
+  career: { identity: ['正在為下一步鋪路的人', '清楚自己價值的人'], affirmation: ['我的經驗是有價值的', '我準備一點，機會就近一點'] },
+  side: { identity: ['把想法做成作品的人', '先做出來再修的人'], affirmation: ['先完成一小塊就很好', '我做的東西對別人有幫助'] },
+  learning: { identity: ['每天前進一點的學習者', '願意從不懂開始的人'], affirmation: ['今天多懂一點就夠了', '慢慢學也是在前進'] },
+  health: { identity: ['好好照顧身體的人', '把自己放進行程裡的人'], affirmation: ['我值得好好吃飯、好好睡覺', '照顧身體就是在幫助自己'] },
+  media: { identity: ['樂於分享的人', '把經驗說清楚的人'], affirmation: ['我的觀點值得被看見', '說真話比說得漂亮重要'] },
+  life: { identity: ['懂得享受生活的人', '珍惜身邊的人的人'], affirmation: ['休息和玩樂也是正事', '我可以好好陪伴，也好好被陪伴'] },
+};
+const INTENT_COMMON = {
+  identity: ['一次只做一件事的人', '說到做到的人', '溫柔而堅定的人', '先把重要的事做完的人'],
+  affirmation: ['我不用完美，只要開始', '我可以照自己的步調來', '我已經比昨天更靠近了', '今天的我已經夠好了'],
+};
+
+/**
+ * 今日身分／肯定語的建議，順序：年度的終點身分 → 最近自己寫過的 → 今天任務所屬領域的句子 → 通用句子（每天換起點）。
+ * @param reviews 最近的 daily_reviews（只讀 identity／affirmation）
+ * @returns {{identity:string[], affirmation:string[]}} 不重複
+ */
+export function intentSuggestions({ day = today(), vision = '', reviews = [], tasks = [], areasById = {} } = {}) {
+  const kinds = [...new Set(todayOverview(tasks, day).todo.map((t) => areasById[t.area_id]?.kind).filter((k) => INTENT_IDEAS[k]))];
+  const shift = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000);
+  const rotate = (xs) => xs.map((_, i) => xs[(i + shift) % xs.length]);
+  const past = reviews.filter((r) => r.review_date < day).sort((a, b) => b.review_date.localeCompare(a.review_date));
+  const build = (key) => {
+    const mine = [...new Set(past.map((r) => r[key]?.trim()).filter(Boolean))].slice(0, 2);
+    const byKind = kinds.map((k) => rotate(INTENT_IDEAS[k][key]));
+    // 各領域輪流拿，今天有好幾個領域時每個都看得到
+    const themed = [0, 1].flatMap((i) => byKind.map((xs) => xs[i]));
+    return [...new Set([key === 'identity' ? vision?.trim() : '', ...mine, ...themed, ...rotate(INTENT_COMMON[key])].filter(Boolean))];
+  };
+  return { identity: build('identity'), affirmation: build('affirmation') };
 }
 
 /** 當日彙總數字讀資料庫 view daily_summary（聯動規則 4） */

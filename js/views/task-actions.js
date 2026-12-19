@@ -1,8 +1,8 @@
 // 任務列上的操作（完成、星標、編輯、刪除），任務管理與總覽共用
-import * as data from '../data.js?v=202612162314';
-import { state, refreshTasks } from '../store.js?v=202612162314';
-import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612162314';
-import { toLocalInput, fromLocalInput, today, formatShort, localDate, formatHMS, formatClock } from '../dates.js?v=202612162314';
+import * as data from '../data.js?v=202612191421';
+import { state, refreshTasks } from '../store.js?v=202612191421';
+import { $, esc, toast, confirmDialog, linkify, formatDateTime, pastedLink } from '../ui.js?v=202612191421';
+import { toLocalInput, fromLocalInput, today, formatShort, localDate, formatHMS, formatClock } from '../dates.js?v=202612191421';
 
 async function run(fn, okMsg) {
   try {
@@ -298,7 +298,7 @@ export function openTaskEditor(task) {
       <datalist id="te-dl-type">${tagOptions('type', task.work_type_id)}</datalist>
       <datalist id="te-dl-ptag">${tagOptions('project', task.work_project_tag_id)}</datalist>
     </div>` : ''}
-    <label class="check"><input type="checkbox" name="starred" ${task.starred ? 'checked' : ''}> 星標（列入今日最重要的 3 件事）</label>
+    <label class="check"><input type="checkbox" name="starred" ${task.starred ? 'checked' : ''}> 星標（到期或排程那天，列入「今日最重要的 3 件事」）</label>
     <label class="check"><input type="checkbox" name="waiting" ${task.waiting_since ? 'checked' : ''}> 等待中（交給別人、在等回覆；到期日＝什麼時候要追）</label>
     <label class="te-waiting" ${task.waiting_since ? '' : 'hidden'}>在等誰／等什麼<input name="waiting_on" maxlength="100" value="${esc(task.waiting_on || '')}" placeholder="例如：主管回覆報價（可留白）"></label>
     <label>相關連結（一行一個）<textarea name="links" rows="2" placeholder="https://docs.google.com/...">${esc((task.links || []).join('\n'))}</textarea></label>
