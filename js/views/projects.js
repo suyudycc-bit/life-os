@@ -1,13 +1,13 @@
 // M9 專案與目標（Phase 5）：有「下一步」的長期事項；任務可掛專案／目標，進度＝已完成任務／全部任務
-import * as data from '../data.js?v=202612191539';
-import { state, refreshProjects, refreshTasks, refreshHabits } from '../store.js?v=202612191539';
-import { $, esc, toast, confirmDialog, areaChip } from '../ui.js?v=202612191539';
-import { formatShort, today, addDays, weekStart } from '../dates.js?v=202612191539';
-import { enableReorder } from './tasks.js?v=202612191539';
-import { openTaskEditor } from './task-actions.js?v=202612191539';
-import { toggleHabitDay, streakBadge } from './habits.js?v=202612191539';
-import { readSheetFile } from '../sheet-file.js?v=202612191539';
-import { mountProjectPage } from './project-page.js?v=202612191539';
+import * as data from '../data.js?v=202612191630';
+import { state, refreshProjects, refreshTasks, refreshHabits } from '../store.js?v=202612191630';
+import { $, esc, toast, confirmDialog, areaChip } from '../ui.js?v=202612191630';
+import { formatShort, today, addDays, weekStart } from '../dates.js?v=202612191630';
+import { enableReorder } from './tasks.js?v=202612191630';
+import { openTaskEditor } from './task-actions.js?v=202612191630';
+import { toggleHabitDay, streakBadge } from './habits.js?v=202612191630';
+import { readSheetFile } from '../sheet-file.js?v=202612191630';
+import { mountProjectPage } from './project-page.js?v=202612191630';
 
 const VIEW_KEY = 'lifeos-pj-view';
 const ui = { status: 'active', view: 'cards', scale: 'week', withWork: false };

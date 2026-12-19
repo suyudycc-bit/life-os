@@ -1550,6 +1550,7 @@ a.ib-text:hover { text-decoration: underline; }
   border-radius: 4px; background: var(--paper-hi); color: var(--text); text-decoration: none;
 }
 .ov-inbox:hover { background: var(--wash); }
+button.ov-inbox { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .ov-inbox .sub { margin: 0 0 0 auto; }
 .ov-inbox-mark {
   display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
@@ -2216,6 +2217,14 @@ dialog .rf-field textarea { width: 100%; resize: vertical; font-size: 16px; colo
 .consent-wrap h1 { font-size: 20px; margin: 0 0 10px; }
 .consent-box { background: var(--hl); border-radius: 3px; padding: 8px 12px; margin: 10px 0; font-size: 14px; }
 .consent-box ul { margin: 4px 0; padding-left: 20px; }
+.legal-page { min-height: 100vh; padding: 24px 16px; }
+.legal { max-width: 720px; margin: 0 auto; line-height: 1.75; }
+.legal h1 { font-size: 24px; margin: 0 0 4px; }
+.legal h2 { font-size: 17px; margin: 24px 0 6px; }
+.legal ul { margin: 6px 0; padding-left: 20px; }
+.legal li { margin: 4px 0; }
+.legal code { overflow-wrap: anywhere; }
+.auth-legal { text-align: center; font-size: 13px; }
 .consent-form { display: flex; flex-direction: column; gap: 8px; }
 .consent-form label { display: flex; flex-direction: column; gap: 4px; }
 

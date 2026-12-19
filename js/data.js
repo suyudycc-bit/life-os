@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612191539';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612191539';
+import { supabase } from './supabase.js?v=202612191630';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612191630';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -1175,6 +1175,27 @@ export const ICS_PREFIX = 'https://calendar.google.com/calendar/ical/';
 
 export async function getCalendarSync() {
   return must(await supabase.from('calendar_sync').select('*').maybeSingle());
+}
+
+/** 太久沒同步（排程每小時一次）：超過這個小時數就當作停了 */
+export const SYNC_STALE_HOURS = 6;
+/**
+ * Google 同步有沒有問題（總覽提醒用，20261219：授權失效後斷了約 40 天都沒人發現）。
+ * 回傳 null＝正常或沒開；否則 { kind: 'auth'|'push'|'pull'|'stale', text }。授權失效最優先，因為只有使用者自己能修
+ */
+export function googleSyncProblem(s, now = Date.now()) {
+  if (!s) return null;
+  if (s.push_enabled && s.last_push_error) {
+    return /授權/.test(s.last_push_error)
+      ? { kind: 'auth', text: 'Google 授權失效了，任務沒有寫進 Google 日曆' }
+      : { kind: 'push', text: '上次把任務寫進 Google 日曆失敗' };
+  }
+  if (s.google_ics_url && s.last_pull_error) return { kind: 'pull', text: '上次讀取 Google 會議失敗' };
+  const old = (at) => at && now - Date.parse(at) > SYNC_STALE_HOURS * 3600000;
+  if ((s.push_enabled && old(s.last_push_at)) || (s.google_ics_url && old(s.last_pull_at))) {
+    return { kind: 'stale', text: `Google 日曆超過 ${SYNC_STALE_HOURS} 小時沒有同步` };
+  }
+  return null;
 }
 
 async function upsertCalendarSync(patch) {

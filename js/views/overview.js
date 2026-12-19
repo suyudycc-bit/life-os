@@ -1,18 +1,19 @@
 // M1 總覽（Phase 1：今日完成率、今日待辦數、最重要 3 件事、今日待辦清單）
-import * as data from '../data.js?v=202612191539';
-import { state } from '../store.js?v=202612191539';
-import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612191539';
-import { refreshNotes, refreshTasks } from '../store.js?v=202612191539';
-import { habitRowHTML, bindHabitDays } from './habits.js?v=202612191539';
-import { openNoteDialog } from './notes.js?v=202612191539';
-import { openExternalEvent, extTime } from './google-sync.js?v=202612191539';
-import { today, formatShort, localDate, addDays } from '../dates.js?v=202612191539';
-import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612191539';
-import { taskItemHTML } from './task-item.js?v=202612191539';
-import { bindTaskList } from './task-actions.js?v=202612191539';
-import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612191539';
-import { saveInboxFilter } from './inbox.js?v=202612191539';
-import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612191539';
+import * as data from '../data.js?v=202612191630';
+import { state } from '../store.js?v=202612191630';
+import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612191630';
+import { refreshNotes, refreshTasks } from '../store.js?v=202612191630';
+import { habitRowHTML, bindHabitDays } from './habits.js?v=202612191630';
+import { openNoteDialog } from './notes.js?v=202612191630';
+import { openExternalEvent, extTime } from './google-sync.js?v=202612191630';
+import { today, formatShort, localDate, addDays } from '../dates.js?v=202612191630';
+import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612191630';
+import { openGoogleSyncDialog } from './google-sync.js?v=202612191630';
+import { taskItemHTML } from './task-item.js?v=202612191630';
+import { bindTaskList } from './task-actions.js?v=202612191630';
+import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612191630';
+import { saveInboxFilter } from './inbox.js?v=202612191630';
+import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612191630';
 
 // 「第一次使用？」提示：這台裝置第一次打開（整個頁面載入期間都算），或還沒有任何任務時顯示；
 // 按 ✕ 後不再出現（記在這台裝置的瀏覽器）。在模組層讀一次，避免總覽重掛載時把「第一次」吃掉。
@@ -58,6 +59,7 @@ export function mountOverview(root) {
       <span>第一次使用？<a href="#/guide">看使用說明</a>，跟著走一遍「建任務 → 計時 → 完成 → 看統計與好時光日誌」。</span>
       <button type="button" class="btn-ghost" id="ov-guide-close" aria-label="關閉使用說明提示">✕</button>
     </aside>
+    <button type="button" class="ov-inbox" id="ov-gsync" hidden></button>
     <a class="ov-inbox" id="ov-inbox" href="#/inbox" hidden></a>
     <section class="card ov-overdue" id="ov-overdue" aria-labelledby="ov-overdue-title" hidden>
       <div class="day-head"><h2 id="ov-overdue-title">昨天沒做完</h2><a class="sub" href="#/month" id="ov-overdue-all" hidden>看全部 ›</a></div>
@@ -439,6 +441,15 @@ export function mountOverview(root) {
       + (follow.length > 5 ? `<li class="sub">還有 ${follow.length - 5} 人</li>` : '');
     sec.hidden = false;
   }).catch(() => {});
+  // Google 同步失敗提醒（20261219）：正常或沒開就不顯示；點了打開同步設定，同步完再檢查一次
+  const gsync = $('#ov-gsync', root);
+  const checkSync = () => data.getCalendarSync().then((s) => {
+    const p = data.googleSyncProblem(s);
+    gsync.hidden = !p;
+    gsync.innerHTML = p ? `<span class="ov-inbox-mark" aria-hidden="true">!</span><span>${esc(p.text)}</span><span class="sub">${p.kind === 'auth' ? '重新連結 ›' : '看看原因 ›'}</span>` : '';
+  }).catch(() => {});
+  gsync.onclick = () => openGoogleSyncDialog(checkSync);
+  checkSync();
   // 收件匣提醒（20261106）：放超過 7 天還沒點開的；0 則不顯示，讀取失敗（例如還沒執行 migration）也不顯示
   data.listInbox().then((items) => {
     const n = data.staleInbox(items).length;

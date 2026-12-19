@@ -2,11 +2,12 @@
 // 20261119（回饋 30e06bda「使用說明要隨著每次更新而更動」）：每次改到使用者看得到的功能，都要①改對應段落 ②在 CHANGES 最上面加一行
 // （CLAUDE.md 絕對規則 8；scripts/build-site.sh 發佈前會檢查 CHANGES 最新日期是否早於最近一次程式修改）。
 // 目錄不用 <a href="#id">：網址的 # 已給路由用（#/guide），所以改成按鈕捲動到該段。
-import { $ } from '../ui.js?v=202612191539';
-import { openGoogleSyncDialog } from './google-sync.js?v=202612191539';
+import { $ } from '../ui.js?v=202612191630';
+import { openGoogleSyncDialog } from './google-sync.js?v=202612191630';
 
 // 最近更新：新的寫最上面；[日期, 說明]。總覽的「使用說明」提示與這頁頂端都讀這份
 export const CHANGES = [
+  ['2026-12-19', 'Google 日曆同步失敗、授權失效或太久沒同步時，總覽最上面會跳出提醒，點一下就能去重新連結。另外新增隱私權政策頁。'],
   ['2026-12-19', 'AI 夥伴可以讀任務裡的進度紀錄了，建議會更貼近你實際做到哪；Email、電話、帳號會先遮掉，人名不會。'],
   ['2026-12-19', '總覽「今天的我」會自動列出今日身分和肯定語的建議，點一下就填好，不用自己想；不喜歡按「換一批」。'],
   ['2026-12-19', '總覽「今日最重要的 3 件事」只列今天到期或排在今天的星標任務，其他天的星標不再出現。'],
@@ -300,7 +301,7 @@ export function mountGuide(root) {
           <li><b>讀取 Google 會議</b>：貼上 Google 日曆的「iCal 格式的私密網址」，會議就會出現在日曆和總覽（唯讀，要改請到 Google 日曆）。</li>
           <li><b>寫到 Google</b>：連結 Google 帳號後，生活的任務會寫進一個名叫「Life OS」的日曆，不會動到你原本的行程；工作看板的任務不會寫過去。</li>
         </ul>
-        <p class="sub">設定好之後每小時自動同步一次，也可以按「立即同步」。</p>
+        <p class="sub">設定好之後每小時自動同步一次，也可以按「立即同步」。同步失敗、Google 授權失效或超過 6 小時沒同步時，總覽最上面會提醒，點一下就打開這個設定。資料怎麼使用見<a href="privacy.html">隱私權政策</a>。</p>
         <div class="dialog-actions guide-actions"><button type="button" class="btn-timer" id="guide-google">打開 Google 同步設定</button></div>
       </section>
 
