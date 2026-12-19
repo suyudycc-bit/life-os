@@ -1,7 +1,7 @@
 // M6 靈感知識庫（Phase 4）：搜尋標題／正文／標籤、依領域分類、#標籤、記錄靈感彈窗
-import * as data from '../data.js?v=202612191421';
-import { state, refreshNotes } from '../store.js?v=202612191421';
-import { $, esc, toast, confirmDialog, areaChip, linkify, formatDateTime } from '../ui.js?v=202612191421';
+import * as data from '../data.js?v=202612191539';
+import { state, refreshNotes } from '../store.js?v=202612191539';
+import { $, esc, toast, confirmDialog, areaChip, linkify, formatDateTime } from '../ui.js?v=202612191539';
 
 const ui = { q: '', areaId: '', tag: '' };
 
