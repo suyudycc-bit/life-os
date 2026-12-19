@@ -1,28 +1,33 @@
 // M2 任務管理（Phase 1：建立、列表、篩選、星標、編輯、刪除、完成；計時於 Phase 2）
-import * as data from '../data.js?v=202612191630';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612191630';
-import { $, esc, toast, PRIORITY } from '../ui.js?v=202612191630';
-import { today } from '../dates.js?v=202612191630';
-import { taskItemHTML } from './task-item.js?v=202612191630';
-import { bindTaskList } from './task-actions.js?v=202612191630';
-import { openAreaDialog } from './area-dialog.js?v=202612191630';
+import * as data from '../data.js?v=202612191752';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612191752';
+import { $, esc, toast, PRIORITY } from '../ui.js?v=202612191752';
+import { today } from '../dates.js?v=202612191752';
+import { taskItemHTML } from './task-item.js?v=202612191752';
+import { bindTaskList } from './task-actions.js?v=202612191752';
+import { openAreaDialog } from './area-dialog.js?v=202612191752';
 
 const ADD_AREA = '__add__';
 
 const FILTER_KEY = 'lifeos-task-filter';
-const filter = { range: 'all', areaId: '', projectId: '', priority: '', showDone: false, group: true, q: '' };
+/** 「清除篩選」回到的樣子；顯示已完成、依日期分組是看法不是條件，不動 */
+const NO_FILTER = { range: 'all', areaId: '', projectId: '', priority: '', q: '' };
+const filter = { ...NO_FILTER, showDone: false, group: true };
 try { Object.assign(filter, JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'), { q: '' }); } catch { /* 忽略 */ }
 
 /** 從別的頁面帶著篩選進來（例如總覽「所有等待中」）：#/tasks/waiting */
 function rangeFromHash() {
   const r = location.hash.split('/')[2];
-  if (r && data.RANGES[r]) {
-    filter.range = r;
+  if (r && Object.hasOwn(data.RANGES, r)) {
+    // 20261219：連結說的是「所有等待中」，所以上次記住的領域、專案、優先級要清掉；網址也改回 #/tasks，重新整理才不會又跳回來
+    Object.assign(filter, NO_FILTER, { range: r });
+    history.replaceState(null, '', '#/tasks');
     try { localStorage.setItem(FILTER_KEY, JSON.stringify({ ...filter, q: '' })); } catch { /* 忽略 */ }
   }
 }
 
 export function mountTasks(root) {
+  filter.q = ''; // 搜尋欄每次進來都是空的，條件也要一起清掉，否則清單會少任務卻看不出原因
   rangeFromHash();
   root.innerHTML = `
     <header class="page-head"><h1>任務管理</h1></header>
@@ -49,10 +54,11 @@ export function mountTasks(root) {
           <option value="">全部優先級</option>
           ${[1, 2, 3].map((p) => `<option value="${p}">${PRIORITY[p]}優先</option>`).join('')}
         </select>
-        <label class="check"><input type="checkbox" id="f-done"> 顯示已完成</label>
+        <label class="check" id="f-done-wrap"><input type="checkbox" id="f-done"> 顯示已完成</label>
         <label class="check"><input type="checkbox" id="f-group"> 依日期分組</label>
         <input type="search" id="f-q" class="f-q" placeholder="搜尋任務名稱" aria-label="搜尋任務名稱" autocomplete="off">
       </div>
+      <p class="f-sum sub" id="f-sum" hidden><span role="status"></span><button type="button" class="link-btn" data-clear-filter>清除篩選</button></p>
       <div id="task-list"></div>
     </section>`;
 
@@ -77,11 +83,14 @@ export function mountTasks(root) {
     }
   });
 
+  let formReady = false; // 第一次有資料時，新增欄先照記住的篩選帶入
+  const sortProjects = (ps) => [...ps].sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || a.name.localeCompare(b.name, 'zh-Hant'));
   // 領域下拉選「＋ 新增領域…」→ 開新增視窗，建立後自動選取
   let lastArea = '';
   form.area_id.addEventListener('change', async () => {
     if (form.area_id.value !== ADD_AREA) {
       lastArea = form.area_id.value;
+      fillAddProjects();
       return;
     }
     form.area_id.value = lastArea || state.life.areas[0]?.id || '';
@@ -89,6 +98,7 @@ export function mountTasks(root) {
     if (created) {
       await refreshAreas();
       form.area_id.value = lastArea = created.id;
+      fillAddProjects();
       toast(`已新增領域「${created.name}」`);
     }
   });
@@ -97,13 +107,9 @@ export function mountTasks(root) {
     const b = e.target.closest('button');
     if (b) setFilter({ range: b.dataset.v });
   });
-  $('#f-area', root).onchange = (e) => setFilter({ areaId: e.target.value });
-  $('#f-project', root).onchange = (e) => setFilter({ projectId: e.target.value });
-  // 20261124（回饋 91d0f64e）：選了專案，領域跟著專案走（任務和專案同一個領域）
-  form.project_id.addEventListener('change', () => {
-    const p = state.projects.find((x) => x.id === form.project_id.value);
-    if (p && state.life.areas.some((a) => a.id === p.area_id)) form.area_id.value = lastArea = p.area_id;
-  });
+  $('#f-area', root).onchange = (e) => { setFilter({ areaId: e.target.value }); syncAddForm(); };
+  $('#f-project', root).onchange = (e) => { setFilter({ projectId: e.target.value }); syncAddForm(); };
+  $('[data-clear-filter]', root).onclick = clearFilter;
   $('#f-priority', root).onchange = (e) => setFilter({ priority: e.target.value });
   $('#f-done', root).onchange = (e) => setFilter({ showDone: e.target.checked });
   $('#f-group', root).onchange = (e) => setFilter({ group: e.target.checked });
@@ -118,7 +124,7 @@ export function mountTasks(root) {
   function showCreated(t) {
     const li = $(`#task-list .task[data-id="${t.id}"]`, root);
     if (!li) {
-      toast('已建立，但目前的篩選看不到它（換成「全部」或清掉搜尋就看得到）');
+      toast('已建立，但目前的篩選看不到它，按清單上方的「清除篩選」就看得到');
       return;
     }
     const r = li.getBoundingClientRect();
@@ -128,13 +134,36 @@ export function mountTasks(root) {
     toast('已建立');
   }
 
+  function clearFilter() {
+    $('#f-q', root).value = '';
+    setFilter(NO_FILTER);
+    $('#f-range button', root).focus({ preventScroll: true }); // 按鈕會消失，焦點移回篩選列
+  }
+
+  /** 新增欄的專案只列目前領域底下進行中的；原本選的不在裡面就回到「不掛專案」 */
+  function fillAddProjects(want = form.project_id.value) {
+    const list = sortProjects(data.projectsOfArea(state.life.projects, form.area_id.value)).filter((p) => p.status === 'active');
+    form.project_id.innerHTML = `<option value="">不掛專案</option>${list.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}`;
+    form.project_id.value = list.some((p) => p.id === want) ? want : '';
+  }
+
+  /** 換了領域或專案的篩選，新增欄跟著換，建立的任務才會出現在眼前這份清單裡 */
+  function syncAddForm() {
+    const p = state.life.projects.find((x) => x.id === filter.projectId);
+    const area = filter.areaId || p?.area_id;
+    if (area) form.area_id.value = lastArea = area;
+    fillAddProjects(filter.projectId && !p ? '' : p?.id);
+  }
+
   function setFilter(patch) {
-    Object.assign(filter, patch);
+    Object.assign(filter, data.cleanTaskFilter({ ...filter, ...patch }, state.life.areas, state.life.projects));
     try { localStorage.setItem(FILTER_KEY, JSON.stringify({ ...filter, q: '' })); } catch { /* 忽略 */ } // 搜尋字不記（下次進來不會莫名少一堆任務）
     render();
   }
 
   function render() {
+    // 記住的條件可能已經不成立（領域或專案刪掉、改到別的領域、列入工作看板）；資料還沒讀到時先不整理
+    if (state.life.areas.length) Object.assign(filter, data.cleanTaskFilter(filter, state.life.areas, state.life.projects));
     // 工作看板的領域不在這裡（工作只留在工作看板）
     const areaOpts = state.life.areas.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
     const qa = form.area_id;
@@ -143,30 +172,31 @@ export function mountTasks(root) {
     qa.value = keep || filter.areaId || state.life.areas[0]?.id || '';
     if (!qa.value && state.life.areas[0]) qa.value = state.life.areas[0].id;
 
-    // 專案：新增欄只列進行中的生活專案；篩選列出全部生活專案（記住的專案不見了就清掉）
-    const lifeProjects = [...state.life.projects].sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || a.name.localeCompare(b.name, 'zh-Hant'));
-    const qp = form.project_id;
-    const keepP = qp.value;
-    qp.innerHTML = `<option value="">不掛專案</option>${lifeProjects.filter((p) => p.status === 'active').map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}`;
-    qp.value = keepP || (filter.projectId && filter.projectId !== 'none' ? filter.projectId : '');
-    if (filter.projectId && filter.projectId !== 'none' && !lifeProjects.some((p) => p.id === filter.projectId)) filter.projectId = '';
+    // 專案：都只列選到的那個領域底下的（20261219）。新增欄只列進行中的，篩選列出全部
+    if (!formReady && state.life.areas.length) { formReady = true; syncAddForm(); } else fillAddProjects();
+    const lifeProjects = sortProjects(data.projectsOfArea(state.life.projects, filter.areaId));
     const fp = $('#f-project', root);
     fp.innerHTML = `<option value="">全部專案</option><option value="none">沒有專案</option>${lifeProjects.map((p) => `<option value="${p.id}">${esc(p.name)}${p.status === 'active' ? '' : '（' + (data.PROJECT_STATUS?.[p.status] || p.status) + '）'}</option>`).join('')}`;
     fp.value = filter.projectId;
 
     const fa = $('#f-area', root);
     fa.innerHTML = `<option value="">全部領域</option>${areaOpts}`;
-    // 記住的領域篩選若已不存在、或已列入工作看板（不在這裡顯示），就清掉，避免整個清單空白
-    if (filter.areaId && !state.life.areas.some((a) => a.id === filter.areaId)) filter.areaId = '';
     fa.value = filter.areaId;
     $('#f-priority', root).value = filter.priority;
-    $('#f-done', root).checked = filter.showDone;
+    const openOnly = data.OPEN_ONLY_RANGES.includes(filter.range);
+    const done = $('#f-done', root);
+    done.checked = filter.showDone && !openOnly;
+    done.disabled = openOnly;
+    $('#f-done-wrap', root).title = openOnly ? `「${data.RANGES[filter.range]}」只有還沒做完的任務` : '';
     $('#f-group', root).checked = filter.group;
     root.querySelectorAll('#f-range button').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.v === filter.range));
     });
 
     const list = data.filterTasks(state.life.tasks, filter);
+    const filtered = Object.keys(NO_FILTER).some((k) => filter[k] !== NO_FILTER[k]);
+    $('#f-sum', root).hidden = !filtered;
+    $('#f-sum span', root).textContent = filtered ? `符合條件的有 ${list.length} 件` : '';
     const items = (ts) => ts.map((t) => taskItemHTML(t, state.areasById, { draggable: true, memos: state.memosByTask[t.id], running: state.running })).join('');
     const empty = filter.q ? `找不到名稱有「${esc(filter.q)}」的任務。`
       : state.life.tasks.length ? '這個篩選條件下沒有任務，換個條件看看。' : '還沒有任務。在上方輸入第一件要做的事吧！';

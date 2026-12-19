@@ -2515,6 +2515,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .fold-more { display: block; margin: 6px 0 0; font-size: 13px; padding: 2px 8px; }
 /* 任務管理：搜尋與依日期分組（20261121） */
 .filters .f-q { flex: 1 1 160px; min-width: 140px; max-width: 260px; }
+.f-sum { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.f-sum[hidden] { display: none; }
+.filters .check:has(input:disabled) { opacity: .5; }
+@media (max-width: 560px) {
+  .filters #f-area, .filters #f-project { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .filters .f-q { flex-basis: 100%; max-width: none; }
+}
 .tl-group + .tl-group { margin-top: 14px; }
 .tl-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 2px; font-size: 15px; color: var(--ink); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .tl-group h3 .sub { font-family: var(--f-num); font-size: 13px; margin: 0; }

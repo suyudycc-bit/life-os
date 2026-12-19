@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612191630';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612191630';
+import { supabase } from './supabase.js?v=202612191752';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612191752';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -1323,6 +1323,24 @@ export const RANGES = {
   nodate: '未排日期',
   waiting: '等待中', // 20261208
 };
+
+/** 某個領域底下的專案；沒選領域＝全部（任務管理的篩選與新增欄共用，20261219） */
+export const projectsOfArea = (projects, areaId) => (areaId ? projects.filter((p) => p.area_id === areaId) : projects);
+/** 這些範圍的定義就是「還沒做完」，「顯示已完成」在這裡沒有意義 */
+export const OPEN_ONLY_RANGES = ['overdue', 'waiting'];
+/**
+ * 整理篩選條件，讓互相矛盾的組合不會出現（20261219）：不存在的領域、範圍、優先級清掉；
+ * 專案不存在、或不屬於選到的領域時回到「全部專案」（「沒有專案」跟任何領域都能搭）。
+ */
+export function cleanTaskFilter(f, areas, projects) {
+  const areaId = areas.some((a) => a.id === f.areaId) ? f.areaId : '';
+  const projectId = f.projectId === 'none' || projectsOfArea(projects, areaId).some((p) => p.id === f.projectId) ? f.projectId : '';
+  return {
+    ...f, areaId, projectId,
+    range: Object.hasOwn(RANGES, f.range) ? f.range : 'all',
+    priority: ['1', '2', '3'].includes(String(f.priority)) ? String(f.priority) : '',
+  };
+}
 
 /**
  * 任務列表篩選
