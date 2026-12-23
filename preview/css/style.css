@@ -2678,3 +2678,25 @@ button.gt-dot { padding: 0; cursor: pointer; }
 .qk-meal input, .qk-meal select { min-height: 44px; font-size: 16px; }
 .qk-more { text-align: center; }
 .ov-quick { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* ===== 任務狀態標籤、分組收合、新增欄的欄名（20261224）===== */
+.st-tag { border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.st-overdue { border-color: var(--danger); background: var(--danger); color: #fff; }
+.st-doing { border-color: var(--ink); background: var(--wash); color: var(--ink); }
+.st-timing { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.st-done { border-color: var(--ok); color: var(--ok); }
+.st-todo { border-style: dashed; border-color: var(--mute); font-weight: 400; }
+.tk-today { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.seg-n { font-family: var(--f-num); }
+.tl-fold { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.task-main > .ovd-acts { margin: 4px 0 0 -8px; }
+.quick-add { align-items: flex-end; }
+.quick-add label { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.quick-add label > span { font-size: 12px; color: var(--sub); }
+@media (max-width: 760px) {
+  .quick-add input[name=title], .quick-add .btn-primary { flex: 1 1 100%; }
+  .quick-add label { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .quick-add label > :is(select, input) { width: 100%; min-width: 0; min-height: 40px; }
+}
+.qk-remind { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.qk-remind input[type=time] { min-height: 44px; font-size: 16px; }

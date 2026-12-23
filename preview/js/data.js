@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612240027';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612240027';
+import { supabase } from './supabase.js?v=202612240040';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612240040';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -1322,8 +1322,9 @@ export const isOpen = (t) => t.status === 'todo' || t.status === 'doing';
 export const RANGES = {
   all: '全部',
   today: '今天',
-  week: '未來 7 天',
   overdue: '已過期',
+  doing: '進行中', // 20261224
+  week: '未來 7 天',
   nodate: '未排日期',
   waiting: '等待中', // 20261208
 };
@@ -1331,7 +1332,7 @@ export const RANGES = {
 /** 某個領域底下的專案；沒選領域＝全部（任務管理的篩選與新增欄共用，20261219） */
 export const projectsOfArea = (projects, areaId) => (areaId ? projects.filter((p) => p.area_id === areaId) : projects);
 /** 這些範圍的定義就是「還沒做完」，「顯示已完成」在這裡沒有意義 */
-export const OPEN_ONLY_RANGES = ['overdue', 'waiting'];
+export const OPEN_ONLY_RANGES = ['overdue', 'waiting', 'doing'];
 /**
  * 整理篩選條件，讓互相矛盾的組合不會出現（20261219）：不存在的領域、範圍、優先級清掉；
  * 專案不存在、或不屬於選到的領域時回到「全部專案」（「沒有專案」跟任何領域都能搭）。
@@ -1364,7 +1365,8 @@ export function filterTasks(tasks, f, day = today()) {
     switch (f.range) {
       case 'today': return isDueOn(t, day);
       case 'week': return d != null && d >= day && d <= weekEnd;
-      case 'overdue': return d != null && d < day && isOpen(t);
+      case 'overdue': return d != null && d < day && isOpen(t) && !isWaiting(t); // 等待中的日期是要追的日子，不算過期
+      case 'doing': return t.status === 'doing';
       case 'nodate': return d == null;
       case 'waiting': return isWaiting(t);
       default: return true;
@@ -1390,16 +1392,33 @@ export function compareTasksByDate(a, b) {
  * 依日期分組（20261121，使用者：任務管理不好用、看不到過期的）：已過期／今天／明天／之後／沒有日期／已完成。
  * 日期＝到期日，沒有就排程日（taskDay）；已完成或放棄的另成一組（只有勾「顯示已完成」才會出現）。組內順序照傳進來的（已排序）。
  */
-export const TASK_GROUPS = { overdue: '已過期', today: '今天', tomorrow: '明天', later: '之後', nodate: '沒有日期', closed: '已完成／放棄' };
+export const TASK_GROUPS = { today: '今天', overdue: '已過期', tomorrow: '明天', waiting: '等待中', later: '之後', nodate: '沒有日期', closed: '已完成／放棄' };
 export function taskDateGroups(list, day = today()) {
   const tomorrow = addDays(day, 1);
   const groups = Object.fromEntries(Object.keys(TASK_GROUPS).map((k) => [k, []]));
   for (const t of list) {
     const d = taskDay(t);
-    const k = !isOpen(t) ? 'closed' : d == null ? 'nodate' : d < day ? 'overdue' : d === day ? 'today' : d === tomorrow ? 'tomorrow' : 'later';
+    const k = !isOpen(t) ? 'closed' : isWaiting(t) ? 'waiting' : d == null ? 'nodate' : d < day ? 'overdue' : d === day ? 'today' : d === tomorrow ? 'tomorrow' : 'later';
     groups[k].push(t);
   }
   return Object.entries(groups).filter(([, ts]) => ts.length).map(([key, tasks]) => ({ key, label: TASK_GROUPS[key], tasks }));
+}
+
+/**
+ * 任務列最前面的狀態標籤（20261224，使用者：「看不清楚進度到哪、哪些還沒做，應該明確標一個 tag」）：[{ key, label }]
+ * 進度一個（計時中／進行中／還沒開始／等待中／已完成／不做了），沒做完又過了日期的再加「已過期 n 天」。
+ * 等待中的日期是「要追的日子」，不算過期。只由現有欄位算，不另存。
+ */
+export function taskStatusTags(t, { timing = false, day = today() } = {}) {
+  if (t.status === 'done') return [{ key: 'done', label: '已完成' }];
+  if (t.status === 'dropped') return [{ key: 'dropped', label: '不做了' }];
+  const progress = timing ? { key: 'timing', label: '計時中' }
+    : isWaiting(t) ? { key: 'waiting', label: '等待中' }
+      : t.status === 'doing' ? { key: 'doing', label: '進行中' } : { key: 'todo', label: '還沒開始' };
+  const d = taskDay(t);
+  if (!d || d >= day || isWaiting(t)) return [progress];
+  const late = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000);
+  return [{ key: 'overdue', label: `已過期 ${late} 天` }, progress];
 }
 
 /** 排序：未完成在前 → 手動順序（sort_order）→ 星標 → 優先級 → 日期（無日期最後） */
@@ -3583,6 +3602,7 @@ export async function saveReminderSettings(s) {
   const row = { morning_on: Boolean(s.morning_on), morning_time: hm(s.morning_time, '08:30'), evening_on: Boolean(s.evening_on),
     evening_time: hm(s.evening_time, '21:00'), updated_at: new Date().toISOString() };
   if (row.morning_on && row.evening_on && row.morning_time >= row.evening_time) throw new Error('早上的提醒要比晚上的早');
+  if (row.evening_on && row.evening_time > taipeiNowHM()) row.last_evening = null; // 20261224：改到今天稍晚的時間，今天就會再提醒
   return must(await supabase.from('reminder_settings').upsert(row, { onConflict: 'user_id' }).select().single());
 }
 /** 存這台裝置的推播訂閱（PushSubscription.toJSON()）；同一個 endpoint 已存在就更新 */
