@@ -1,11 +1,12 @@
 // M2 任務管理（Phase 1：建立、列表、篩選、星標、編輯、刪除、完成；計時於 Phase 2）
-import * as data from '../data.js?v=202612240019';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612240019';
-import { $, esc, toast, PRIORITY } from '../ui.js?v=202612240019';
-import { today } from '../dates.js?v=202612240019';
-import { taskItemHTML } from './task-item.js?v=202612240019';
-import { bindTaskList } from './task-actions.js?v=202612240019';
-import { openAreaDialog } from './area-dialog.js?v=202612240019';
+import * as data from '../data.js?v=202612240159';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612240159';
+import { $, esc, toast, PRIORITY } from '../ui.js?v=202612240159';
+import { today } from '../dates.js?v=202612240159';
+import { taskItemHTML } from './task-item.js?v=202612240159';
+import { bindTaskList } from './task-actions.js?v=202612240159';
+import { openAreaDialog } from './area-dialog.js?v=202612240159';
+import { bindOverdueActions, overdueActsHTML } from './overdue-list.js?v=202612240159';
 
 const ADD_AREA = '__add__';
 
@@ -13,6 +14,8 @@ const FILTER_KEY = 'lifeos-task-filter';
 /** 「清除篩選」回到的樣子；顯示已完成、依日期分組是看法不是條件，不動 */
 const NO_FILTER = { range: 'all', areaId: '', projectId: '', priority: '', q: '' };
 const filter = { ...NO_FILTER, showDone: false, group: true };
+// 20261224：以後的事很多時會把畫面塞滿，「之後」預設收起；展開狀態只記到重新整理
+const folded = new Set(['later']);
 try { Object.assign(filter, JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'), { q: '' }); } catch { /* 忽略 */ }
 
 /** 從別的頁面帶著篩選進來（例如總覽「所有等待中」）：#/tasks/waiting */
@@ -34,19 +37,20 @@ export function mountTasks(root) {
     <section class="card">
       <form id="quick-add" class="quick-add">
         <input name="title" placeholder="新增任務，按 Enter 建立" aria-label="任務名稱" autocomplete="off" required>
-        <select name="area_id" aria-label="領域"></select>
-        <select name="project_id" aria-label="專案"></select>
-        <select name="priority" aria-label="優先級">
+        <label><span>領域</span><select name="area_id"></select></label>
+        <label><span>專案</span><select name="project_id"></select></label>
+        <label><span>優先級</span><select name="priority">
           <option value="1">高</option><option value="2" selected>中</option><option value="3">低</option>
-        </select>
-        <input type="date" name="due_date" aria-label="到期日" value="${today()}">
+        </select></label>
+        <label><span>哪天要做</span><input type="date" name="due_date" value="${today()}"></label>
         <button class="btn-primary">建立</button>
       </form>
     </section>
     <section class="card">
+      <p class="tk-today" id="tk-today" role="status"></p>
       <div class="filters" role="group" aria-label="篩選">
         <div class="seg" id="f-range">
-          ${Object.entries(data.RANGES).map(([k, l]) => `<button type="button" data-v="${k}">${l}</button>`).join('')}
+          ${Object.entries(data.RANGES).map(([k, l]) => `<button type="button" data-v="${k}">${l}<span class="seg-n" data-n="${k}"></span></button>`).join('')}
         </div>
         <select id="f-area" aria-label="篩選領域"></select>
         <select id="f-project" aria-label="篩選專案"></select>
@@ -117,11 +121,21 @@ export function mountTasks(root) {
   // 20261121：清單可能分成好幾組（每組一個 ul），事件都掛在外層；拖移只在同一組內
   const ul = $('#task-list', root);
   bindTaskList(ul, { animateDone: () => !filter.showDone });
+  bindOverdueActions(ul);
+  ul.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fold]');
+    if (!b) return;
+    const k = b.dataset.fold;
+    if (!folded.delete(k)) folded.add(k);
+    render();
+    $(`[data-fold="${k}"]`, ul)?.focus({ preventScroll: true });
+  });
   enableReorder(ul);
 
   // 20261121：依日期分組後，新任務在「今天」那組，前面的「已過期」很長時會在畫面外，看起來像沒新增。
   // 建立後捲到那一列並閃一下；被目前的篩選擋掉時直接說原因。
   function showCreated(t) {
+    if (folded.delete(data.taskDateGroups([t])[0].key)) render(); // 新任務在收起來的那組就先展開
     const li = $(`#task-list .task[data-id="${t.id}"]`, root);
     if (!li) {
       toast('已建立，但目前的篩選看不到它，按清單上方的「清除篩選」就看得到');
@@ -197,13 +211,27 @@ export function mountTasks(root) {
     const filtered = Object.keys(NO_FILTER).some((k) => filter[k] !== NO_FILTER[k]);
     $('#f-sum', root).hidden = !filtered;
     $('#f-sum span', root).textContent = filtered ? `符合條件的有 ${list.length} 件` : '';
-    const items = (ts) => ts.map((t) => taskItemHTML(t, state.areasById, { draggable: true, memos: state.memosByTask[t.id], running: state.running })).join('');
+    // 各範圍還沒做的有幾件（照目前選的領域、專案、優先級算），不用點進去就知道
+    root.querySelectorAll('[data-n]').forEach((el) => {
+      const n = data.filterTasks(state.life.tasks, { ...filter, q: '', showDone: false, range: el.dataset.n }).length;
+      el.textContent = n ? ` ${n}` : '';
+    });
+    // 進度那一行：看全部生活任務，不受篩選影響
+    const mine = state.life.tasks.filter((t) => data.summaryDay(t) === today() && t.status !== 'dropped' && !data.isWaiting(t));
+    const doneN = mine.filter((t) => t.status === 'done').length;
+    const lateN = data.overdueOverview(state.life.tasks).items.length;
+    $('#tk-today', root).textContent = `${mine.length ? `今天做完 ${doneN}／${mine.length} 件` : '今天沒有排事情'}${lateN ? `，另有 ${lateN} 件已過期還沒做` : ''}`;
+    // 有搜尋或選了範圍時全部攤開，結果才不會藏在收起來的分組裡
+    const canFold = !filter.q && filter.range === 'all';
+    const items = (ts) => ts.map((t) => taskItemHTML(t, state.areasById, { extra: data.taskStatusTags(t)[0].key === 'overdue' ? overdueActsHTML(t) : '', draggable: true, memos: state.memosByTask[t.id], running: state.running })).join('');
     const empty = filter.q ? `找不到名稱有「${esc(filter.q)}」的任務。`
       : state.life.tasks.length ? '這個篩選條件下沒有任務，換個條件看看。' : '還沒有任務。在上方輸入第一件要做的事吧！';
     $('#task-list', root).innerHTML = !list.length ? `<ul class="task-list"><li class="empty">${empty}</li></ul>`
       : filter.group ? data.taskDateGroups(list).map((g) => `
-        <section class="tl-group tl-${g.key}"><h3>${g.label}<span class="sub">${g.tasks.length}</span></h3>
-          <ul class="task-list">${items(g.tasks)}</ul></section>`).join('')
+        <section class="tl-group tl-${g.key}"><h3>${canFold
+          ? `<button type="button" class="tl-fold" data-fold="${g.key}" aria-expanded="${!folded.has(g.key)}"><span aria-hidden="true">${folded.has(g.key) ? '▸' : '▾'}</span> ${g.label}<span class="sub">${g.tasks.length} 件</span></button>`
+          : `${g.label}<span class="sub">${g.tasks.length} 件</span>`}</h3>
+          ${canFold && folded.has(g.key) ? '' : `<ul class="task-list">${items(g.tasks)}</ul>`}</section>`).join('')
       : `<ul class="task-list">${items(list)}</ul>`;
   }
 

@@ -2661,3 +2661,42 @@ button.gt-dot { padding: 0; cursor: pointer; }
 .te-entry.editing { align-items: flex-end; }
 .te-entry.editing label { flex: 1 1 11em; margin: 0; }
 .te-entry.editing p { flex-basis: 100%; margin: 0; }
+
+/* ===== 快速記錄（20261224）：手機單手點，按鈕至少 44px 高 ===== */
+.qk { max-width: 640px; }
+.qk-days, .qk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.qk-slots { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
+.qk .chip-btn:disabled { opacity: .6; cursor: default; }
+.qk .chip-btn { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; overflow-wrap: anywhere; }
+.qk .chip-btn[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--wash); font-weight: 600; }
+.qk .chip-btn.has::after { content: ' ✓'; }
+.qk .chip-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.qk .mood-pick { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.qk .mood-pick button { min-height: 44px; justify-content: center; }
+.qk textarea { width: 100%; font-size: 16px; margin-bottom: 10px; }
+.qk-meal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+.qk-meal input, .qk-meal select { min-height: 44px; font-size: 16px; }
+.qk-more { text-align: center; }
+.ov-quick { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* ===== 任務狀態標籤、分組收合、新增欄的欄名（20261224）===== */
+.st-tag { border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.st-overdue { border-color: var(--danger); background: var(--danger); color: #fff; }
+.st-doing { border-color: var(--ink); background: var(--wash); color: var(--ink); }
+.st-timing { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.st-done { border-color: var(--ok); color: var(--ok); }
+.st-todo { border-style: dashed; border-color: var(--mute); font-weight: 400; }
+.tk-today { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.seg-n { font-family: var(--f-num); }
+.tl-fold { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.task-main > .ovd-acts { margin: 4px 0 0 -8px; }
+.quick-add { align-items: flex-end; }
+.quick-add label { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.quick-add label > span { font-size: 12px; color: var(--sub); }
+@media (max-width: 760px) {
+  .quick-add input[name=title], .quick-add .btn-primary { flex: 1 1 100%; }
+  .quick-add label { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .quick-add label > :is(select, input) { width: 100%; min-width: 0; min-height: 40px; }
+}
+.qk-remind { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.qk-remind input[type=time] { min-height: 44px; font-size: 16px; }

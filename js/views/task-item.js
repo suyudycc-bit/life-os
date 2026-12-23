@@ -1,20 +1,21 @@
 // 任務列（任務管理與總覽共用）
-import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612240019';
-import { state } from '../store.js?v=202612240019';
-import { taskDay, isOpen, isWaiting, waitingDays } from '../data.js?v=202612240019';
-import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612240019';
+import { esc, areaChip, PRIORITY, linkChip, formatDateTime } from '../ui.js?v=202612240159';
+import { state } from '../store.js?v=202612240159';
+import { taskDay, isOpen, isWaiting, waitingDays, taskStatusTags } from '../data.js?v=202612240159';
+import { formatShort, formatTime, today, formatMin, formatHMS, formatClock } from '../dates.js?v=202612240159';
 
 /**
  * @param {object} t 任務
  * @param {object} opts actions＝顯示編輯／刪除；draggable＝顯示拖移把手；memos＝此任務的進度 memo（新的在前）；
- *   running＝目前進行中的計時（整個帳號最多一筆）
+ *   running＝目前進行中的計時（整個帳號最多一筆）；extra＝加在內容最下面的 HTML（例如過期任務的三個按鈕）
  */
-export function taskItemHTML(t, areasById, { actions = true, draggable = false, memos = [], running = null } = {}) {
+export function taskItemHTML(t, areasById, { actions = true, draggable = false, memos = [], running = null, extra = '' } = {}) {
   const timing = running?.task_id === t.id;
   const done = t.status === 'done';
   const open = isOpen(t);
   const day = taskDay(t);
-  const overdue = day && day < today() && open;
+  const overdue = day && day < today() && open && !isWaiting(t);
+  const tags = taskStatusTags(t, { timing });
   const when = [
     day ? formatShort(day) : '',
     t.scheduled_start ? formatTime(t.scheduled_start) : '',
@@ -31,16 +32,18 @@ export function taskItemHTML(t, areasById, { actions = true, draggable = false, 
     <div class="task-main">
       <div class="task-title"><button type="button" class="tt tt-btn" data-act="edit" title="打開編輯（可在裡面開始計時、修改計時）">${esc(t.title)}</button></div>
       <div class="task-meta">
+        ${tags.map((x) => `<span class="st-tag st-${x.key}">${x.label}</span>`).join('')}
         ${areaChip(areasById[t.area_id])}
         ${t.project_id && state.projects.find((p) => p.id === t.project_id) ? `<a class="proj-chip" href="#/projects/${t.project_id}" title="打開專案頁">📁 ${esc(state.projects.find((p) => p.id === t.project_id).name)}</a>` : ''}
         <span class="prio p${t.priority}">${PRIORITY[t.priority]}優先</span>
-        ${when ? `<span class="${overdue ? 'overdue' : ''}">${overdue ? '已過期 ' : ''}${esc(when)}</span>` : ''}
+        ${when ? `<span class="${overdue ? 'overdue' : ''}">${esc(when)}</span>` : ''}
         ${isWaiting(t) ? `<span class="waiting-chip" title="等待中（從 ${formatShort(t.waiting_since)} 開始等）">⏳ ${t.waiting_on ? `等 ${esc(t.waiting_on)}・` : '等待中・'}第 ${waitingDays(t)} 天</span>` : ''}
         ${open && state.reschedulesByTask?.[t.id]?.length ? `<span class="postponed" title="原本 ${formatShort(state.reschedulesByTask[t.id][0].from_day)}">延 ${state.reschedulesByTask[t.id].length} 次</span>` : ''}
         ${t.estimate_min || t.actual_sec ? `<span>${t.actual_sec ? `實際 ${formatHMS(t.actual_sec)}` : ''}${t.actual_sec && t.estimate_min ? '／' : ''}${t.estimate_min ? `預計 ${formatMin(t.estimate_min)}` : ''}</span>` : ''}
         ${links.map((u) => linkChip(u)).join('')}
       </div>
       ${latest ? `<div class="memo-latest" title="點「進度」看全部紀錄">📝 最新進度 <span class="memo-time">${formatDateTime(latest.created_at)}</span>：${esc(latest.body)}</div>` : ''}
+      ${extra}
     </div>
     ${open ? `
     <div class="timer-ctl">
