@@ -1,13 +1,13 @@
 // 工作看板（Phase W2）：手帳風五欄，內容就是「工作」領域的任務（單一來源，見 docs/08）
 // 欄位由任務狀態與日期算出（data.boardColumnOf）；拖到別欄＝改狀態或排程。
 // 舊的 Apps Script 看板切換與嵌入已在 20261122 拿掉（使用者：舊看板可以刪了）。
-import * as data from '../data.js?v=202612191752';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612191752';
-import { $, esc, toast, linkChip, safeHref, linkFallbackTitle, pastedLink, confirmDialog } from '../ui.js?v=202612191752';
-import { today, formatShort, formatHMS } from '../dates.js?v=202612191752';
-import { openTaskEditor, openMemoDialog, startTimer, workTagsOf, resolveWorkTags, askSameCase } from './task-actions.js?v=202612191752';
-import { openAreaDialog } from './area-dialog.js?v=202612191752';
-import { mountCases, openPhrases } from './cases.js?v=202612191752';
+import * as data from '../data.js?v=202612240019';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612240019';
+import { $, esc, toast, linkChip, safeHref, linkFallbackTitle, pastedLink, confirmDialog } from '../ui.js?v=202612240019';
+import { today, formatShort, formatHMS } from '../dates.js?v=202612240019';
+import { openTaskEditor, openMemoDialog, startTimer, workTagsOf, resolveWorkTags, askSameCase } from './task-actions.js?v=202612240019';
+import { openAreaDialog } from './area-dialog.js?v=202612240019';
+import { mountCases, openPhrases } from './cases.js?v=202612240019';
 
 const MODE_KEY = 'lifeos-wb-mode';
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -62,7 +62,7 @@ export function dailyReport(day = today()) {
   const cols = data.boardColumns(state.tasks, state.areasById, day);
   const report = {
     new: cols.new, inprogress: cols.inprogress, done: cols.done,
-    tomorrow: [...cols.new, ...cols.inprogress, ...cols.tomorrow],
+    tomorrow: [...cols.new, ...cols.inprogress, ...cols.tomorrow].sort(data.compareTasks), // 和看板同一個順序
     backlog: cols.backlog,
   };
   const note = (t) => (state.memosByTask[t.id] || [])[0]?.body || '';
@@ -86,7 +86,7 @@ export function dailyReport(day = today()) {
   for (let r = 0; r < rows; r++) html += `<tr>${order.map((c) => `<td style="${td}">${cell(report[c.id][r])}</td>`).join('')}</tr>`;
   html += '</table>';
   const text = order.map((c) => `【${c.label}】\n${report[c.id].map((t) => `・${t.title}${link(t) ? `　${link(t)}` : ''}${note(t) ? `\n　備註：${note(t).replace(/\n/g, '／')}` : ''}`).join('\n') || '（空）'}`).join('\n\n');
-  return { html, text, count: Object.values(cols).reduce((n, c) => n + c.length, 0) };
+  return { html, text, count: data.BOARD_COLUMNS.reduce((n, c) => n + cols[c.id].length, 0) };
 }
 
 /** 用「選取＋複製」複製（不需要剪貼簿權限；舊看板也是這樣做） */
@@ -165,11 +165,14 @@ export function mountWorkBoard(root) {
   });
 
   // ===== 拖曳換欄（滑鼠／觸控，移動超過 6px 才算拖；沒移動就是點擊）=====
+  // 能在欄裡調順序的卡：一般卡片＋「明天預計」裡「今天也在做」的那份（後者只能調順序，不能換欄）
+  const ITEM = '.wb-card, .wb-mirror';
+  const itemsIn = (el) => [...el.closest('.wb-col').querySelectorAll(ITEM)];
   let drag = null;
   let suppressClick = false;
   const colAt = (x, y) => document.elementFromPoint(x, y)?.closest('.wb-col');
   body.addEventListener('pointerdown', (e) => {
-    const card = e.target.closest('.wb-card');
+    const card = e.target.closest(ITEM);
     // 標題（點一下編輯）也可以拖；只有底下的操作按鈕、連結不能當拖曳起點
     if (!card || e.button > 0 || e.target.closest('.wb-actions button, .wb-cont, a, input, select, textarea')) return;
     drag = { card, x: e.clientX, y: e.clientY, active: false, pointerId: e.pointerId };
@@ -189,15 +192,15 @@ export function mountWorkBoard(root) {
     body.querySelectorAll('.drop-on').forEach((c) => c !== col && c.classList.remove('drop-on'));
     body.querySelectorAll('.drop-before, .drop-after').forEach((c) => c.classList.remove('drop-before', 'drop-after'));
     // 放開時就用拖曳過程中標示的那一欄，不在放開後重新找位置（卡片歸位會改變指標下的元素）
-    drag.target = col && col.dataset.col !== drag.card.dataset.col ? col.dataset.col : null;
+    drag.target = col && !drag.card.matches('.wb-mirror') && col.dataset.col !== drag.card.dataset.col ? col.dataset.col : null;
     if (drag.target) col.classList.add('drop-on');
-    // 20261113（回饋 b5f99f2a）：同一欄裡上下拖＝調整順序（「已完成」依完成時間排，不能調）
+    // 20261113（回饋 b5f99f2a）：同一欄裡上下拖＝調整順序（20261223 起五欄都可以）
     drag.reorder = null;
-    if (col && col.dataset.col === drag.card.dataset.col && col.dataset.col !== 'done') {
-      const others = [...col.querySelectorAll('.wb-card')].filter((c) => c !== drag.card);
+    if (col && col.dataset.col === drag.card.dataset.col) {
+      const others = itemsIn(drag.card).filter((c) => c !== drag.card);
       const next = others.find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
       const prev = next ? others[others.indexOf(next) - 1] : others.at(-1);
-      drag.reorder = { nextId: next?.dataset.id || null, prevId: prev?.dataset.id || null };
+      drag.reorder = { next, prev };
       if (next) next.classList.add('drop-before'); else if (prev) prev.classList.add('drop-after');
     }
   });
@@ -215,18 +218,15 @@ export function mountWorkBoard(root) {
     body.querySelectorAll('.drop-before, .drop-after').forEach((c) => c.classList.remove('drop-before', 'drop-after'));
     if (e.type !== 'pointerup') return;
     if (target) await moveTo(card.dataset.id, target);
-    else if (reorder) await reorderCard(card.dataset.id, reorder.nextId, reorder.prevId);
+    else if (reorder) await reorderCard(card, reorder.next, reorder.prev);
   };
 
   // 同一欄調順序（20261113 回饋 a2fb4008 修正）：放開就先在畫面上換位置，再只寫這一欄的 sort_order（data.reorderColumn）
-  async function reorderCard(id, nextId, prevId) {
-    const card = body.querySelector(`.wb-card[data-id="${id}"]`);
-    const col = card?.closest('.wb-col');
-    if (!card || !col) return;
-    const next = nextId && col.querySelector(`.wb-card[data-id="${nextId}"]`);
-    const prev = prevId && col.querySelector(`.wb-card[data-id="${prevId}"]`);
-    if (next) next.before(card); else if (prev) prev.after(card); else return;
-    const ids = [...col.querySelectorAll('.wb-card')].map((c) => c.dataset.id);
+  // 傳元素不傳 id：同一件工作可能同時在「進行中」和「明天預計」各有一張。拖的途中畫面重畫過就放棄這次
+  async function reorderCard(card, next, prev) {
+    if (!card.isConnected || !(next || prev)?.isConnected) return;
+    if (next) next.before(card); else prev.after(card);
+    const ids = itemsIn(card).map((c) => c.dataset.id);
     try {
       const n = await data.reorderColumn(ids, Object.fromEntries(state.tasks.map((t) => [t.id, t])));
       await refreshTasks();
@@ -313,15 +313,15 @@ export function mountWorkBoard(root) {
   // 手機（卡片不能拖，避免擋住左右滑動）：用「移到…」選單換欄
   body.addEventListener('change', async (e) => {
     if (!e.target.matches('.wb-move') || !e.target.value) return;
-    const card = e.target.closest('.wb-card');
+    const card = e.target.closest(ITEM);
     if (e.target.value === 'up' || e.target.value === 'down') { // 20261113：手機也能調順序
       const up = e.target.value === 'up';
       e.target.value = '';
-      const cards = [...card.closest('.wb-col').querySelectorAll('.wb-card')];
+      const cards = itemsIn(card);
       const other = cards[cards.indexOf(card) + (up ? -1 : 1)];
       if (!other) return;
-      if (up) await reorderCard(card.dataset.id, other.dataset.id, null); // 放到上一張前面
-      else await reorderCard(card.dataset.id, null, other.dataset.id);   // 放到下一張後面
+      if (up) await reorderCard(card, other, null); // 放到上一張前面
+      else await reorderCard(card, null, other);   // 放到下一張後面
       return;
     }
     await moveTo(card.dataset.id, e.target.value);
@@ -329,24 +329,21 @@ export function mountWorkBoard(root) {
 
   // 鍵盤也能換欄：卡片聚焦時按左右鍵
   body.addEventListener('keydown', async (e) => {
-    const card = e.target.closest?.('.wb-card');
+    const card = e.target.closest?.(ITEM);
     if (!card || e.target !== card) return;
-    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && card.dataset.col !== 'done') {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       // 上下鍵：在同一欄裡往上／往下移一格
       e.preventDefault();
-      const cards = [...card.closest('.wb-col').querySelectorAll('.wb-card')];
+      const cards = itemsIn(card);
       const i = cards.indexOf(card);
       const j = e.key === 'ArrowUp' ? i - 1 : i + 1;
       if (j < 0 || j >= cards.length) return;
-      const id = card.dataset.id;
-      const rest = cards.filter((c) => c !== card);
-      const next = e.key === 'ArrowUp' ? cards[j] : rest[j];
-      const prev = e.key === 'ArrowUp' ? rest[j - 1] : cards[j];
-      await reorderCard(id, next?.dataset.id || null, prev?.dataset.id || null);
-      body.querySelector(`.wb-card[data-id="${id}"]`)?.focus();
+      const { id, col } = card.dataset;
+      await (e.key === 'ArrowUp' ? reorderCard(card, cards[j], null) : reorderCard(card, null, cards[j]));
+      body.querySelector(`[data-col="${col}"][data-id="${id}"]`)?.focus();
       return;
     }
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || card.matches('.wb-mirror')) return;
     e.preventDefault();
     const ids = data.BOARD_COLUMNS.map((c) => c.id);
     const to = ids[ids.indexOf(card.dataset.col) + (e.key === 'ArrowRight' ? 1 : -1)];
@@ -422,13 +419,14 @@ export function mountWorkBoard(root) {
   });
 
   const alsoNext = (t, day) => t.board_next_day === data.nextWorkingDay(day);
-  /** 「明天預計」裡的同一張卡（今天也在新接／進行中）：只顯示、可編輯、可取消；不能拖 */
+  /** 「明天預計」裡的同一張卡（今天也在新接／進行中）：可編輯、可取消、可在這一欄調順序；不能拖去別欄 */
   function mirrorHTML(t) {
     return `
-      <article class="wb-mirror" data-id="${t.id}">
+      <article class="wb-mirror" data-id="${t.id}" data-col="tomorrow" tabindex="0" aria-label="${esc(t.title)}（今天也在做），按上下鍵調順序">
         <div class="wb-card-head"><span class="wb-case">${esc(t.case_no || '—')}</span><span class="wb-mirror-tag">今天也在做</span>
           <button type="button" class="btn-ghost wb-edit" data-mirror="unnext" title="不列在明天預計" aria-label="取消明天也做">✕</button></div>
         <button type="button" class="wb-title" data-mirror="edit" title="編輯工作">${esc(t.title)}</button>
+        <select class="wb-move" aria-label="調整順序"><option value="">移到…</option><option value="up">↑ 往上移</option><option value="down">↓ 往下移</option></select>
       </article>`;
   }
 
@@ -471,7 +469,7 @@ export function mountWorkBoard(root) {
         </div>
         <select class="wb-move" aria-label="移到其他欄">
           <option value="">移到…</option>
-          ${col !== 'done' ? '<option value="up">↑ 往上移</option><option value="down">↓ 往下移</option>' : ''}
+          <option value="up">↑ 往上移</option><option value="down">↓ 往下移</option>
           ${data.BOARD_COLUMNS.filter((c) => c.id !== col).map((c) => `<option value="${c.id}">${c.label}</option>`).join('')}
         </select>
       </article>`;
@@ -524,10 +522,10 @@ export function mountWorkBoard(root) {
         <h2 class="wb-group-title">${title}</h2>
         <div class="wb-cols">${data.BOARD_COLUMNS.filter((c) => c.group === g).map((c) => `
           <div class="wb-col" data-col="${c.id}">
-            <header class="wb-col-head"><h3>${c.label}</h3><span class="wb-count">${cols[c.id].length + (c.id === 'tomorrow' ? cols.alsoNext.length : 0)}</span></header>
+            <header class="wb-col-head"><h3>${c.label}</h3><span class="wb-count">${(c.id === 'tomorrow' ? cols.tomorrowView : cols[c.id]).length}</span></header>
             <p class="wb-hint-line">${c.hint}</p>
             ${c.id === 'new' ? addFormHTML() : ''}
-            <div class="wb-cards">${c.id === 'tomorrow' ? cols.alsoNext.map(mirrorHTML).join('') : ''}${cols[c.id].map((t) => cardHTML(t, c.id, day)).join('') || (c.id === 'tomorrow' && cols.alsoNext.length ? '' : '<p class="wb-empty">（空）</p>')}</div>
+            <div class="wb-cards">${(c.id === 'tomorrow' ? cols.tomorrowView : cols[c.id]).map((t) => (c.id === 'tomorrow' && cols.alsoNext.includes(t) ? mirrorHTML(t) : cardHTML(t, c.id, day))).join('') || '<p class="wb-empty">（空）</p>'}</div>
           </div>`).join('')}</div>
       </section>`;
     body.innerHTML = `<div class="wb-board">${group('today', '本日工作')}${group('next', '後續工作')}</div>`;

@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612191752';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612191752';
+import { supabase } from './supabase.js?v=202612240019';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612240019';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -668,10 +668,14 @@ export function boardColumns(tasks, areasById, day) {
     if (c) cols[c].push(t);
   }
   for (const id of Object.keys(cols)) cols[id].sort(compareTasks);
-  cols.done.sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)));
+  // 20261223（回饋 2093b90a）：「已完成」也能調順序，和其他欄一樣依 sort_order；沒排過的依完成時間新到舊
+  cols.done.sort((a, b) => ((a.sort_order ?? Infinity) === (b.sort_order ?? Infinity) ? 0 : (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity))
+    || String(b.completed_at).localeCompare(String(a.completed_at)));
   // 20261122「明天也做」：今天在新接／進行中、按過明天也做的，同一張卡在「明天預計」再列一份（不是另一個欄位的資料，只是畫面）
   const next = nextWorkingDay(day);
   cols.alsoNext = [...cols.new, ...cols.inprogress].filter((t) => t.board_next_day === next);
+  // 畫面上「明天預計」由上到下的順序：兩種卡混在一起排，才能互相調順序（20261223 回饋 2093b90a）
+  cols.tomorrowView = [...cols.alsoNext, ...cols.tomorrow].sort(compareTasks);
   return cols;
 }
 

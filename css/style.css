@@ -826,7 +826,7 @@ main:has(.wb-board) > * { max-width: none; }
 @container main (max-width: 700px) {
   .wb-cols { grid-auto-columns: minmax(250px, 82%); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
   .wb-col { scroll-snap-align: start; }
-  .wb-card { touch-action: pan-x pan-y; cursor: default; }
+  .wb-cols :is(.wb-card, .wb-mirror) { touch-action: pan-x pan-y; cursor: default; }
   .wb-move { display: block; }
 }
 
@@ -2092,8 +2092,8 @@ dialog .rf-field textarea { width: 100%; resize: vertical; font-size: 16px; colo
 @container main (max-width: 560px) { .qb-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* ===== 工作看板編輯與排序 20261113（回饋 deaa6ba0、b5f99f2a）===== */
-.wb-card.drop-before { box-shadow: 0 -3px 0 var(--ink); }
-.wb-card.drop-after { box-shadow: 0 3px 0 var(--ink); }
+:is(.wb-card, .wb-mirror).drop-before { box-shadow: 0 -3px 0 var(--ink); }
+:is(.wb-card, .wb-mirror).drop-after { box-shadow: 0 3px 0 var(--ink); }
 .wb-card-head .wb-edit { margin-left: auto; padding: 0 6px; font-size: 13px; line-height: 1.4; }
 .wb-card-head .wb-cont + .wb-edit { margin-left: 0; }
 
@@ -2568,6 +2568,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .wb-card-head .wb-cont.on { color: var(--ink); font-weight: 600; }
 /* 20261122 明天也做：明天預計欄裡同一張卡（今天也在做） */
 .wb-mirror { border: 1px dashed var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; background: transparent; opacity: .85; }
+.wb-mirror { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wb-mirror:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.wb-mirror.dragging { position: relative; z-index: 20; cursor: grabbing; background: var(--paper-hi); opacity: 1; box-shadow: 0 14px 30px rgba(28, 42, 74, .28); pointer-events: none; }
 .wb-mirror .wb-title { font-size: 13.5px; }
 .wb-mirror-tag { font-size: 11.5px; color: var(--sub); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 .wb-mirror .wb-card-head .wb-edit { margin-left: auto; }
