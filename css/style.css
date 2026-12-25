@@ -2612,9 +2612,14 @@ button.gt-dot { padding: 0; cursor: pointer; }
 .pjp-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .pjp-cols { grid-template-columns: minmax(0, 1fr); } }
 .pjp-sub { margin: 14px 0 6px; font-size: 14px; color: var(--sub); }
-.pjp-sub.overdue { color: var(--danger); }
-.pjp-closed { margin-top: 12px; }
-.pjp-closed summary { cursor: pointer; color: var(--sub); }
+/* 任務分頁：窄畫面換行而不是橫向捲動，「沒有日期」才不會被藏在右邊 */
+.pjp-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; scroll-margin-top: 124px; }
+.pjp-tabs button { border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--text-2); padding: 5px 11px; min-height: 36px; white-space: nowrap; }
+.pjp-tabs button:hover { background: var(--wash); }
+.pjp-tabs button.late { color: var(--danger); }
+.pjp-tabs button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0 4px; }
+[data-list] { scroll-margin-top: 124px; }
 .pjp-log textarea { width: 100%; resize: vertical; }
 .pjp-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .pjp-tl-day { margin-top: 8px; font-weight: 700; font-size: 13px; color: var(--ink); }

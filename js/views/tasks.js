@@ -1,13 +1,14 @@
 // M2 任務管理（Phase 1：建立、列表、篩選、星標、編輯、刪除、完成；計時於 Phase 2）
-import * as data from '../data.js?v=202612251446';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612251446';
-import { $, esc, toast, PRIORITY } from '../ui.js?v=202612251446';
-import { today, fromLocalInput } from '../dates.js?v=202612251446';
-import { openRemindDialog } from './reminders.js?v=202612251446';
-import { taskItemHTML } from './task-item.js?v=202612251446';
-import { bindTaskList } from './task-actions.js?v=202612251446';
-import { openAreaDialog } from './area-dialog.js?v=202612251446';
-import { bindOverdueActions, overdueActsHTML } from './overdue-list.js?v=202612251446';
+import * as data from '../data.js?v=202612251852';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612251852';
+import { $, esc, toast, PRIORITY } from '../ui.js?v=202612251852';
+import { today, fromLocalInput } from '../dates.js?v=202612251852';
+import { openRemindDialog } from './reminders.js?v=202612251852';
+import { taskItemHTML } from './task-item.js?v=202612251852';
+import { bindTaskList } from './task-actions.js?v=202612251852';
+import { openAreaDialog } from './area-dialog.js?v=202612251852';
+import { bindOverdueActions, overdueActsHTML } from './overdue-list.js?v=202612251852';
+import { PAGE_SIZE, bindPager, pageOf, pagerHTML } from './pager.js?v=202612251852';
 
 const ADD_AREA = '__add__';
 
@@ -130,6 +131,8 @@ export function mountTasks(root) {
   const ul = $('#task-list', root);
   bindTaskList(ul, { animateDone: () => !filter.showDone });
   bindOverdueActions(ul);
+  const pages = {}; // 每一組目前第幾頁（不分組時用 all）
+  bindPager(ul, (key, page) => { pages[key] = page; render(); }, (key) => $(`[data-list="${key}"]`, ul));
   ul.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fold]');
     if (!b) return;
@@ -143,7 +146,12 @@ export function mountTasks(root) {
   // 20261121：依日期分組後，新任務在「今天」那組，前面的「已過期」很長時會在畫面外，看起來像沒新增。
   // 建立後捲到那一列並閃一下；被目前的篩選擋掉時直接說原因。
   function showCreated(t) {
-    if (folded.delete(data.taskDateGroups([t])[0].key)) render(); // 新任務在收起來的那組就先展開
+    const key = data.taskDateGroups([t])[0].key;
+    const list = data.filterTasks(state.life.tasks, filter);
+    const i = (filter.group ? data.taskDateGroups(list).find((g) => g.key === key)?.tasks || [] : list).findIndex((x) => x.id === t.id);
+    if (i >= 0) pages[filter.group ? key : 'all'] = Math.floor(i / PAGE_SIZE); // 清單有好幾頁時翻到它那一頁
+    folded.delete(key); // 在收起來的那組就先展開
+    render();
     const li = $(`#task-list .task[data-id="${t.id}"]`, root);
     if (!li) {
       toast('已建立，但目前的篩選看不到它，按清單上方的「清除篩選」就看得到');
@@ -178,6 +186,7 @@ export function mountTasks(root) {
   }
 
   function setFilter(patch) {
+    for (const k of Object.keys(pages)) delete pages[k]; // 換條件從第一頁看起
     Object.assign(filter, data.cleanTaskFilter({ ...filter, ...patch }, state.life.areas, state.life.projects));
     try { localStorage.setItem(FILTER_KEY, JSON.stringify({ ...filter, q: '' })); } catch { /* 忽略 */ } // 搜尋字不記（下次進來不會莫名少一堆任務）
     render();
@@ -232,6 +241,11 @@ export function mountTasks(root) {
     // 有搜尋或選了範圍時全部攤開，結果才不會藏在收起來的分組裡
     const canFold = !filter.q && filter.range === 'all';
     const items = (ts) => ts.map((t) => taskItemHTML(t, state.areasById, { extra: data.taskStatusTags(t)[0].key === 'overdue' ? overdueActsHTML(t) : '', draggable: true, memos: state.memosByTask[t.id], running: state.running })).join('');
+    const paged = (key, ts) => {
+      const pg = pageOf(ts, pages[key]);
+      pages[key] = pg.page;
+      return `<ul class="task-list" data-list="${key}">${items(pg.items)}</ul>${pagerHTML(key, pg)}`;
+    };
     const empty = filter.q ? `找不到名稱有「${esc(filter.q)}」的任務。`
       : state.life.tasks.length ? '這個篩選條件下沒有任務，換個條件看看。' : '還沒有任務。在上方輸入第一件要做的事吧！';
     $('#task-list', root).innerHTML = !list.length ? `<ul class="task-list"><li class="empty">${empty}</li></ul>`
@@ -239,8 +253,8 @@ export function mountTasks(root) {
         <section class="tl-group tl-${g.key}"><h3>${canFold
           ? `<button type="button" class="tl-fold" data-fold="${g.key}" aria-expanded="${!folded.has(g.key)}"><span aria-hidden="true">${folded.has(g.key) ? '▸' : '▾'}</span> ${g.label}<span class="sub">${g.tasks.length} 件</span></button>`
           : `${g.label}<span class="sub">${g.tasks.length} 件</span>`}</h3>
-          ${canFold && folded.has(g.key) ? '' : `<ul class="task-list">${items(g.tasks)}</ul>`}</section>`).join('')
-      : `<ul class="task-list">${items(list)}</ul>`;
+          ${canFold && folded.has(g.key) ? '' : paged(g.key, g.tasks)}</section>`).join('')
+      : paged('all', list);
   }
 
   return render;

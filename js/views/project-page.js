@@ -1,13 +1,14 @@
 // 專案頁（#/projects/<專案 id>，20261206 回饋 91d0f64e：「每個專案點進去應該要有自己獨立的頁面、甘特圖、任務清單和我的紀錄」）
 // 全部讀現有資料、不另存：任務＝tasks.project_id、目標＝goals.project_id、筆記＝projects.notes（同專案編輯的「備註」）、
 // 歷程＝這些任務的進度紀錄、計時、建立與完成（data.projectTimeline）。甘特圖一列一個目標（data.projectGanttData）。
-import * as data from '../data.js?v=202612251446';
-import { state, refreshProjects, refreshTasks } from '../store.js?v=202612251446';
-import { $, esc, toast, areaChip } from '../ui.js?v=202612251446';
-import { formatShort, formatHMS, formatTime, today, addDays, weekStart } from '../dates.js?v=202612251446';
-import { taskItemHTML } from './task-item.js?v=202612251446';
-import { bindTaskList } from './task-actions.js?v=202612251446';
-import { openProjectDialog, openGoalDialog } from './projects.js?v=202612251446';
+import * as data from '../data.js?v=202612251852';
+import { state, refreshProjects, refreshTasks } from '../store.js?v=202612251852';
+import { $, esc, toast, areaChip } from '../ui.js?v=202612251852';
+import { formatShort, formatHMS, formatTime, today, addDays, weekStart } from '../dates.js?v=202612251852';
+import { taskItemHTML } from './task-item.js?v=202612251852';
+import { bindTaskList } from './task-actions.js?v=202612251852';
+import { openProjectDialog, openGoalDialog } from './projects.js?v=202612251852';
+import { PAGE_SIZE, bindPager, pageOf, pagerHTML } from './pager.js?v=202612251852';
 
 const SCALE_KEY = 'lifeos-pjp-scale';
 const SCALES = { week: { label: '週', day: 32 }, month: { label: '月', day: 12 }, quarter: { label: '季', day: 5 } };
@@ -26,6 +27,8 @@ export function mountProjectPage(root, projectId) {
   let notesTimer = null;
   let notesSaving = Promise.resolve();
   let scrolled = false;
+  let taskTab = ''; // 目前看哪一組（data.TASK_GROUPS 的鍵）；空的＝第一個有任務的
+  let taskPage = 0;
 
   root.innerHTML = `
     <header class="page-head pjp-head">
@@ -62,6 +65,7 @@ export function mountProjectPage(root, projectId) {
             <input type="date" name="due_date" aria-label="到期日（可留白）" title="到期日（可留白）">
             <button class="btn-timer">新增</button>
           </form>
+          <div class="pjp-tabs" id="pjp-tabs" role="group" aria-label="看哪些任務"></div>
           <div id="pjp-task-groups"></div>
         </section>
         <section class="card pjp-log">
@@ -94,7 +98,7 @@ export function mountProjectPage(root, projectId) {
     const ms = e.target.closest('[data-goal]');
     if (ms) { const g = state.goals.find((x) => x.id === ms.dataset.goal); if (g) openGoalDialog(g); return; }
     const dot = e.target.closest('[data-task]');
-    if (dot) { const t = state.tasks.find((x) => x.id === dot.dataset.task); if (t) import('./task-actions.js?v=202612251446').then((m) => m.openTaskEditor(t)); }
+    if (dot) { const t = state.tasks.find((x) => x.id === dot.dataset.task); if (t) import('./task-actions.js?v=202612251852').then((m) => m.openTaskEditor(t)); }
   });
   $('#pjp-goals', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-goal]');
@@ -104,15 +108,31 @@ export function mountProjectPage(root, projectId) {
 
   // 任務：和任務管理同一套勾完成、計時、星標、編輯
   bindTaskList($('#pjp-task-groups', root));
+  bindPager($('#pjp-task-groups', root), (_, page) => { taskPage = page; renderTasks(projectTasks()); }, () => $('#pjp-tabs', root));
+  $('#pjp-tabs', root).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    taskTab = b.dataset.tab;
+    taskPage = 0;
+    renderTasks(projectTasks());
+    $(`[data-tab="${taskTab}"]`, root)?.focus({ preventScroll: true });
+  });
   $('#pjp-add', root).addEventListener('submit', async (e) => {
     e.preventDefault();
     const p = project();
     const f = e.target;
     try {
-      await data.createTaskAtProjectEnd({ title: f.title.value, area_id: p.area_id, project_id: p.id, due_date: f.due_date.value || null }, state.tasks);
+      const created = await data.createTaskAtProjectEnd({ title: f.title.value, area_id: p.area_id, project_id: p.id, due_date: f.due_date.value || null }, state.tasks);
       f.title.value = '';
       await refreshTasks();
-      toast('已新增任務');
+      // 切到新任務所在的分頁，才看得到剛新增的
+      const group = taskGroups(projectTasks()).find((g) => g.tasks.some((t) => t.id === created.id));
+      if (group) {
+        taskTab = group.key;
+        taskPage = Math.floor(group.tasks.findIndex((t) => t.id === created.id) / PAGE_SIZE);
+        renderTasks(projectTasks());
+      }
+      toast(group ? `已新增到「${group.label}」` : '已新增任務');
       f.title.focus();
     } catch (err) { toast(err.message, true); }
   });
@@ -199,16 +219,22 @@ export function mountProjectPage(root, projectId) {
       <div class="pjp-stat pjp-next"><span class="sub">下一步</span><b>${stepText ? esc(stepText) : '還沒有'}</b></div>`;
   }
 
+  const taskGroups = (ts) => data.taskDateGroups([...ts].sort(data.compareTasksByDate));
+
+  // 20261225 回饋 ae5245d0：原本所有分組一路往下排，要滑到最底才看得到「沒有日期」。改成分頁，一次只看一組，超過 20 件再翻頁
   function renderTasks(ts) {
-    const open = ts.filter(data.isOpen).sort(data.compareTasksByDate);
-    const closed = ts.filter((t) => !data.isOpen(t)).sort(data.compareTasksByDate);
-    $('#pjp-task-count', root).textContent = `未完成 ${open.length}・完成 ${closed.filter((t) => t.status === 'done').length}`;
-    const item = (t) => taskItemHTML(t, state.areasById, { memos: state.memosByTask[t.id], running: state.running });
-    const groups = data.taskDateGroups(open);
-    $('#pjp-task-groups', root).innerHTML = (groups.length ? groups.map((g) => `
-      <h3 class="pjp-sub ${g.key === 'overdue' ? 'overdue' : ''}">${g.label} <small>${g.tasks.length}</small></h3>
-      <ul class="task-list">${g.tasks.map(item).join('')}</ul>`).join('') : '<p class="sub">沒有未完成的任務。</p>')
-      + (closed.length ? `<details class="pjp-closed"><summary>已完成／放棄 ${closed.length} 件</summary><ul class="task-list">${closed.map(item).join('')}</ul></details>` : '');
+    const groups = taskGroups(ts);
+    $('#pjp-task-count', root).textContent = `未完成 ${ts.filter(data.isOpen).length}・完成 ${ts.filter((t) => t.status === 'done').length}`;
+    const now = groups.find((g) => g.key === taskTab) || groups[0]; // 這一組做完清空了就回到第一組
+    $('#pjp-tabs', root).innerHTML = groups.map((g) => `<button type="button" class="${g.key === 'overdue' ? 'late' : ''}" data-tab="${g.key}" aria-pressed="${g === now}">${g.label} <span class="seg-n">${g.tasks.length}</span></button>`).join('');
+    if (!now) {
+      $('#pjp-task-groups', root).innerHTML = '<p class="sub">還沒有任務，在上面新增第一件。</p>';
+      return;
+    }
+    const pg = pageOf(now.tasks, now.key === taskTab ? taskPage : 0);
+    taskTab = now.key;
+    taskPage = pg.page;
+    $('#pjp-task-groups', root).innerHTML = `<ul class="task-list">${pg.items.map((t) => taskItemHTML(t, state.areasById, { memos: state.memosByTask[t.id], running: state.running })).join('')}</ul>${pagerHTML('tasks', pg)}`;
   }
 
   function renderGoals(p) {

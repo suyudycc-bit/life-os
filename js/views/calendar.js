@@ -1,15 +1,15 @@
 // M3 日曆（Phase 3）：週／月視圖，任務直接讀 tasks（不另存事件），拖到別天會更新任務
-import * as data from '../data.js?v=202612251446';
-import { state, refreshTasks } from '../store.js?v=202612251446';
-import { $, esc, toast, areaChip, foldList } from '../ui.js?v=202612251446';
-import { today, addDays, weekStart, formatShort, formatTime } from '../dates.js?v=202612251446';
-import { taskItemHTML } from './task-item.js?v=202612251446';
-import { bindTaskList, openTaskEditor } from './task-actions.js?v=202612251446';
-import { openGoogleSyncDialog, openExternalEvent, extTime } from './google-sync.js?v=202612251446';
-import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612251446';
-import { bindHabitDays } from './habits.js?v=202612251446';
-import { mountHealthDay } from './health.js?v=202612251446';
-import { openDayDigest } from './review.js?v=202612251446';
+import * as data from '../data.js?v=202612251852';
+import { state, refreshTasks } from '../store.js?v=202612251852';
+import { $, esc, toast, areaChip, foldList } from '../ui.js?v=202612251852';
+import { today, addDays, weekStart, formatShort, formatTime } from '../dates.js?v=202612251852';
+import { taskItemHTML } from './task-item.js?v=202612251852';
+import { bindTaskList, openTaskEditor } from './task-actions.js?v=202612251852';
+import { openGoogleSyncDialog, openExternalEvent, extTime } from './google-sync.js?v=202612251852';
+import { bindOverdueList, overdueListHTML } from './overdue-list.js?v=202612251852';
+import { bindHabitDays } from './habits.js?v=202612251852';
+import { mountHealthDay } from './health.js?v=202612251852';
+import { openDayDigest } from './review.js?v=202612251852';
 
 const VIEW_KEY = 'lifeos-cal-view';
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
