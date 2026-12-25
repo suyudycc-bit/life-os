@@ -2,11 +2,12 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// 20261225：每種通知有自己的 tag，同一種才會取代舊的（原本共用一個，早上的任務通知會把清晨的 AI 回顧蓋掉）
 self.addEventListener('push', (e) => {
   let msg = {};
   try { msg = e.data ? e.data.json() : {}; } catch { msg = { title: 'Why Am I Here?', body: e.data?.text() || '' }; }
   e.waitUntil(self.registration.showNotification(msg.title || 'Why Am I Here?', {
-    body: msg.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: msg.url || './' }, tag: 'lifeos-reminder', renotify: true,
+    body: msg.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: msg.url || './' }, tag: msg.tag || 'lifeos-reminder', renotify: true,
   }));
 });
 

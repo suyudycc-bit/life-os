@@ -18,6 +18,8 @@ const now = () => new Date().toISOString();
 const taipeiDate = (ts) => new Date(new Date(ts).getTime() + TZ_OFFSET_MS).toISOString().slice(0, 10);
 
 const DEFAULTS = {
+  reminder_settings: () => ({ morning_on: true, morning_time: '08:30', midday_on: true, midday_time: '15:00', evening_on: true, evening_time: '21:00',
+    task_on: true, task_lead_min: 10, ai_on: true, last_morning: null, last_midday: null, last_evening: null }), // 20261225
   areas: () => ({ sort: 0, color: null, on_board: false }),
   notes: () => ({ area_id: null, body: null, category: null, tags: [], updated_at: now() }),
   habits: () => ({ area_id: null, target_per_week: 7, archived: false, project_id: null, goal_id: null }), // 20261106

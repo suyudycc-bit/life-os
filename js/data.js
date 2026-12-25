@@ -1,7 +1,7 @@
 // 唯一的資料存取與衍生計算模組（.claude/rules/data-integrity.md）
 // UI 只呼叫這裡，不直接操作 supabase，也不自行計算完成率等數字。
-import { supabase } from './supabase.js?v=202612240159';
-import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612240159';
+import { supabase } from './supabase.js?v=202612251446';
+import { today, addDays, localDate, weekStart, dayStartISO, toLocalInput, fromLocalInput } from './dates.js?v=202612251446';
 
 function must({ data, error }) {
   if (error) throw new Error(error.message || String(error));
@@ -3597,12 +3597,22 @@ export function bookFromShare(text) {
 export async function getReminderSettings() {
   return must(await supabase.from('reminder_settings').select('*').maybeSingle());
 }
-export async function saveReminderSettings(s) {
-  const hm = (v, d) => (/^\d{2}:\d{2}/.test(String(v || '')) ? String(v).slice(0, 5) : d);
-  const row = { morning_on: Boolean(s.morning_on), morning_time: hm(s.morning_time, '08:30'), evening_on: Boolean(s.evening_on),
-    evening_time: hm(s.evening_time, '21:00'), updated_at: new Date().toISOString() };
-  if (row.morning_on && row.evening_on && row.morning_time >= row.evening_time) throw new Error('早上的提醒要比晚上的早');
-  if (row.evening_on && row.evening_time > taipeiNowHM()) row.last_evening = null; // 20261224：改到今天稍晚的時間，今天就會再提醒
+/** 沒有設定列時的預設（和資料庫的預設值一樣） */
+export const REMINDER_DEFAULTS = { morning_on: true, morning_time: '08:30', midday_on: true, midday_time: '15:00', evening_on: true, evening_time: '21:00',
+  task_on: true, task_lead_min: 10, ai_on: true };
+export const REMINDER_LEADS = [5, 10, 30, 60];
+/** 只改傳進來的欄位；時間改到今天稍晚的，今天就會再提醒一次 */
+export async function saveReminderSettings(patch) {
+  const row = { updated_at: new Date().toISOString() };
+  for (const k of ['morning_on', 'midday_on', 'evening_on', 'task_on', 'ai_on']) if (k in patch) row[k] = Boolean(patch[k]);
+  if ('task_lead_min' in patch) row.task_lead_min = REMINDER_LEADS.includes(Number(patch.task_lead_min)) ? Number(patch.task_lead_min) : 10;
+  for (const k of ['morning', 'midday', 'evening']) {
+    if (!(`${k}_time` in patch)) continue;
+    const hm = String(patch[`${k}_time`] || '').slice(0, 5);
+    if (!/^\d{2}:\d{2}$/.test(hm)) throw new Error('請選一個時間');
+    row[`${k}_time`] = hm;
+    if (hm > taipeiNowHM()) row[`last_${k}`] = null;
+  }
   return must(await supabase.from('reminder_settings').upsert(row, { onConflict: 'user_id' }).select().single());
 }
 /** 存這台裝置的推播訂閱（PushSubscription.toJSON()）；同一個 endpoint 已存在就更新 */
@@ -3619,8 +3629,8 @@ export async function countPushDevices() {
   return must(await supabase.from('push_subscriptions').select('id')).length;
 }
 /** 呼叫 push-reminders：op＝'key'（取公鑰）／'test'（送測試通知） */
-export async function callPush(op) {
-  const { data: res, error } = await supabase.functions.invoke('push-reminders', { body: { op } });
+export async function callPush(op, kind) {
+  const { data: res, error } = await supabase.functions.invoke('push-reminders', { body: { op, kind } });
   if (error) {
     let msg = error.message || '';
     try { msg = (await error.context?.json())?.error || msg; } catch { /* 忽略 */ }

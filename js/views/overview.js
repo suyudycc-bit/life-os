@@ -1,19 +1,20 @@
 // M1 總覽（Phase 1：今日完成率、今日待辦數、最重要 3 件事、今日待辦清單）
-import * as data from '../data.js?v=202612240159';
-import { state } from '../store.js?v=202612240159';
-import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612240159';
-import { refreshNotes, refreshTasks } from '../store.js?v=202612240159';
-import { habitRowHTML, bindHabitDays } from './habits.js?v=202612240159';
-import { openNoteDialog } from './notes.js?v=202612240159';
-import { openExternalEvent, extTime } from './google-sync.js?v=202612240159';
-import { today, formatShort, localDate, addDays } from '../dates.js?v=202612240159';
-import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612240159';
-import { openGoogleSyncDialog } from './google-sync.js?v=202612240159';
-import { taskItemHTML } from './task-item.js?v=202612240159';
-import { bindTaskList } from './task-actions.js?v=202612240159';
-import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612240159';
-import { saveInboxFilter } from './inbox.js?v=202612240159';
-import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612240159';
+import { openRemindDialog } from './reminders.js?v=202612251446';
+import * as data from '../data.js?v=202612251446';
+import { state } from '../store.js?v=202612251446';
+import { $, durationHTML, toast, esc, areaChip, confirmDialog, foldList } from '../ui.js?v=202612251446';
+import { refreshNotes, refreshTasks } from '../store.js?v=202612251446';
+import { habitRowHTML, bindHabitDays } from './habits.js?v=202612251446';
+import { openNoteDialog } from './notes.js?v=202612251446';
+import { openExternalEvent, extTime } from './google-sync.js?v=202612251446';
+import { today, formatShort, localDate, addDays } from '../dates.js?v=202612251446';
+import { bindOverdueList, overdueListHTML, bindWaitingList, waitingListHTML } from './overdue-list.js?v=202612251446';
+import { openGoogleSyncDialog } from './google-sync.js?v=202612251446';
+import { taskItemHTML } from './task-item.js?v=202612251446';
+import { bindTaskList } from './task-actions.js?v=202612251446';
+import { coverHTML, bindCoverFallback, saveMediaFilter } from './media.js?v=202612251446';
+import { saveInboxFilter } from './inbox.js?v=202612251446';
+import { dailyCardOf, cardPool, cardText } from '../quotes.js?v=202612251446';
 
 // 「第一次使用？」提示：這台裝置第一次打開（整個頁面載入期間都算），或還沒有任何任務時顯示；
 // 按 ✕ 後不再出現（記在這台裝置的瀏覽器）。在模組層讀一次，避免總覽重掛載時把「第一次」吃掉。
@@ -129,7 +130,7 @@ export function mountOverview(root) {
     </div>
     <!-- 20261119 回饋 8db4c06f：AI 洞察放在總覽最下面 -->
     <section class="card ov-ai" id="ov-ai" hidden aria-labelledby="ov-ai-title">
-      <div class="day-head"><h2 id="ov-ai-title">AI 洞察</h2><button type="button" class="btn-ghost" id="ov-ai-grants">管理 AI 連接</button></div>
+      <div class="day-head"><h2 id="ov-ai-title">AI 洞察</h2><button type="button" class="btn-ghost" id="ov-ai-remind">通知設定</button><button type="button" class="btn-ghost" id="ov-ai-grants">管理 AI 連接</button></div>
       <div id="ov-ai-body"></div>
     </section>`;
   if (firstVisit) { try { localStorage.setItem(GUIDE_TIP_KEY, 'seen'); } catch { /* 忽略 */ } }
@@ -351,6 +352,7 @@ export function mountOverview(root) {
       await loadAi();
     } catch (err) { toast(err.message, true); }
   });
+  $('#ov-ai-remind', root).onclick = () => openRemindDialog();
   $('#ov-ai-grants', root).onclick = async () => {
     let dlg = document.querySelector('#ai-grants-dialog');
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'ai-grants-dialog'; document.body.append(dlg); }

@@ -1,12 +1,13 @@
 // M2 任務管理（Phase 1：建立、列表、篩選、星標、編輯、刪除、完成；計時於 Phase 2）
-import * as data from '../data.js?v=202612240159';
-import { state, refreshTasks, refreshAreas } from '../store.js?v=202612240159';
-import { $, esc, toast, PRIORITY } from '../ui.js?v=202612240159';
-import { today } from '../dates.js?v=202612240159';
-import { taskItemHTML } from './task-item.js?v=202612240159';
-import { bindTaskList } from './task-actions.js?v=202612240159';
-import { openAreaDialog } from './area-dialog.js?v=202612240159';
-import { bindOverdueActions, overdueActsHTML } from './overdue-list.js?v=202612240159';
+import * as data from '../data.js?v=202612251446';
+import { state, refreshTasks, refreshAreas } from '../store.js?v=202612251446';
+import { $, esc, toast, PRIORITY } from '../ui.js?v=202612251446';
+import { today, fromLocalInput } from '../dates.js?v=202612251446';
+import { openRemindDialog } from './reminders.js?v=202612251446';
+import { taskItemHTML } from './task-item.js?v=202612251446';
+import { bindTaskList } from './task-actions.js?v=202612251446';
+import { openAreaDialog } from './area-dialog.js?v=202612251446';
+import { bindOverdueActions, overdueActsHTML } from './overdue-list.js?v=202612251446';
 
 const ADD_AREA = '__add__';
 
@@ -43,11 +44,12 @@ export function mountTasks(root) {
           <option value="1">高</option><option value="2" selected>中</option><option value="3">低</option>
         </select></label>
         <label><span>哪天要做</span><input type="date" name="due_date" value="${today()}"></label>
+        <label><span>幾點（可不填）</span><input type="time" name="at" title="填了，時間快到時會通知你"></label>
         <button class="btn-primary">建立</button>
       </form>
     </section>
     <section class="card">
-      <p class="tk-today" id="tk-today" role="status"></p>
+      <div class="tk-head"><p class="tk-today" id="tk-today" role="status"></p><button type="button" class="link-btn" id="tk-remind">通知設定</button></div>
       <div class="filters" role="group" aria-label="篩選">
         <div class="seg" id="f-range">
           ${Object.entries(data.RANGES).map(([k, l]) => `<button type="button" data-v="${k}">${l}<span class="seg-n" data-n="${k}"></span></button>`).join('')}
@@ -70,15 +72,19 @@ export function mountTasks(root) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(form);
+    const at = f.get('at');
+    const day = f.get('due_date') || (at ? today() : null); // 只填幾點就當今天
     try {
       const created = await data.createTask({
         title: f.get('title'),
         area_id: f.get('area_id'),
         project_id: f.get('project_id') || null,
         priority: Number(f.get('priority')),
-        due_date: f.get('due_date') || null,
+        due_date: day,
+        scheduled_start: at ? fromLocalInput(`${day}T${at}`) : null,
       }, state.tasks);
       form.title.value = '';
+      form.at.value = '';
       await refreshTasks();
       form.title.focus({ preventScroll: true });
       showCreated(created);
@@ -86,6 +92,8 @@ export function mountTasks(root) {
       toast(err.message, true);
     }
   });
+
+  $('#tk-remind', root).onclick = () => openRemindDialog();
 
   let formReady = false; // 第一次有資料時，新增欄先照記住的篩選帶入
   const sortProjects = (ps) => [...ps].sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || a.name.localeCompare(b.name, 'zh-Hant'));

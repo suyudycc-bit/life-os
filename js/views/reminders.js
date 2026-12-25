@@ -1,8 +1,8 @@
-// 提醒設定（20261117，回饋 4c43dd7a）：網站推播（早上「今天要做的」、晚上「還沒做完的」）＋Google 日曆提醒說明。
+// 通知設定（20261117，回饋 4c43dd7a；20261225 補齊五種）：網站推播＋Google 日曆提醒說明。
 // 推播由 Edge Function push-reminders 依 reminder_settings 送出；這台裝置要先允許通知、訂閱，存進 push_subscriptions。
 // iPhone：要先在 Safari 按分享 →「加入主畫面」，從主畫面打開的網站才能收通知（iOS 16.4 起，Apple 的限制）。
-import * as data from '../data.js?v=202612240159';
-import { $, esc, toast } from '../ui.js?v=202612240159';
+import * as data from '../data.js?v=202612251446';
+import { $, esc, toast } from '../ui.js?v=202612251446';
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -46,141 +46,86 @@ async function disableOnThisDevice() {
   await sub.unsubscribe();
 }
 
-export async function openRemindDialog() {
-  let dlg = $('#remind-dialog');
-  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'remind-dialog'; document.body.append(dlg); }
-  dlg.innerHTML = '<p class="sub">讀取中…</p>';
-  dlg.showModal();
-  let s = null;
-  let devices = 0;
-  let sub = null;
-  let loadErr = '';
-  try {
-    [s, devices, sub] = await Promise.all([data.getReminderSettings(), data.countPushDevices(), currentSub()]);
-  } catch (err) { loadErr = err.message; }
-  s = s || { morning_on: true, morning_time: '08:30', evening_on: true, evening_time: '21:00' };
-  const hm = (v) => String(v || '').slice(0, 5);
-  const iosHint = isIOS() && !standalone();
-  const state = !supported()
-    ? (iosHint ? '這台 iPhone 要先「加入主畫面」才能收通知（見下方步驟）。' : '這個瀏覽器不支援網站通知。')
-    : Notification.permission === 'denied' ? '這台裝置已封鎖通知，請到瀏覽器或系統設定允許這個網站。'
-      : sub ? '這台裝置已開啟通知。' : '這台裝置還沒開啟通知。';
-  dlg.innerHTML = `
-    <form class="rm-form">
-      <h2>提醒</h2>
-      ${loadErr ? `<p class="warn">讀取設定失敗：${esc(loadErr)}（如果是第一次使用，需要先執行 migration 20261117_push.sql）</p>` : ''}
-      <section>
-        <h3>網站通知</h3>
-        <p class="sub">${esc(state)}${devices ? `　目前有 ${devices} 台裝置會收到。` : ''}</p>
-        <div class="rm-row">
-          <label class="check"><input type="checkbox" name="morning_on" ${s.morning_on ? 'checked' : ''}> 早上提醒今天要做的</label>
-          <input type="time" name="morning_time" value="${hm(s.morning_time)}" aria-label="早上提醒時間">
-        </div>
-        <div class="rm-row">
-          <label class="check"><input type="checkbox" name="evening_on" ${s.evening_on ? 'checked' : ''}> 晚上提醒記一下今天</label>
-          <input type="time" name="evening_time" value="${hm(s.evening_time)}" aria-label="晚上提醒時間">
-        </div>
-        <p class="sub">早上只算生活的任務（今天到期、排在今天或已過期），沒有就不打擾。晚上如果今天還沒記心情、也沒寫日誌，就提醒你記一下，點通知直接到「快速記錄」；已經記過就只提醒沒做完的事。每 15 分鐘檢查一次，所以會在設定時間後 15 分鐘內收到。</p>
-        <div class="rm-actions">
-          ${sub ? '<button type="button" class="btn-ghost" data-test>送一則測試通知</button><button type="button" class="btn-ghost danger" data-off>這台裝置關閉通知</button>'
-            : '<button type="button" class="btn-primary" data-on>這台裝置開啟通知</button>'}
-        </div>
-        ${iosHint || !supported() ? `<ol class="rm-ios">
-          <li>用 iPhone 的 Safari 打開這個網站。</li>
-          <li>按下方「分享」→「加入主畫面」。</li>
-          <li>從主畫面的圖示打開，再按「提醒」→「這台裝置開啟通知」→ 允許。</li>
-        </ol>` : ''}
-      </section>
-      <section>
-        <h3>Google 日曆提醒</h3>
-        <p class="sub">有開「寫入 Google 日曆」的話，Google 上「Life OS」日曆的任務也會提醒：有排時間的提前 10 分鐘、只有到期日的在前一天晚上 9 點（已完成的不提醒）。手機要在 Google 日曆 App 允許通知。</p>
-      </section>
-      <div class="dialog-actions">
-        <button type="button" class="btn-ghost" data-cancel>關閉</button>
-        <button class="btn-primary" data-save>儲存時間設定</button>
-      </div>
-    </form>`;
-  const f = $('form', dlg);
-  $('[data-cancel]', dlg).onclick = () => dlg.close();
-  const fields = () => ({ morning_on: f.morning_on.checked, morning_time: f.morning_time.value, evening_on: f.evening_on.checked, evening_time: f.evening_time.value });
-  f.onsubmit = async (e) => {
-    e.preventDefault();
-    try { await data.saveReminderSettings(fields()); toast('已儲存提醒時間'); dlg.close(); } catch (err) { toast(err.message, true); }
-  };
-  const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (err) { toast(err.message, true); } finally { btn.disabled = false; } };
-  const on = $('[data-on]', dlg);
-  if (on) on.onclick = () => busy(on, async () => {
-    await data.saveReminderSettings(fields()); // 先存時間（沒有設定列的話會建立）
-    await enableOnThisDevice();
-    toast('這台裝置已開啟通知');
-    openRemindDialog();
-  });
-  const test = $('[data-test]', dlg);
-  if (test) test.onclick = () => busy(test, async () => {
-    const { sent } = await data.callPush('test');
-    toast(sent ? `已送出測試通知（${sent} 台裝置）` : '沒有送出：這個帳號還沒有裝置開啟通知');
-  });
-  const off = $('[data-off]', dlg);
-  if (off) off.onclick = () => busy(off, async () => { await disableOnThisDevice(); toast('這台裝置已關閉通知'); openRemindDialog(); });
-}
+const ROWS = [
+  ['morning', '今天要做的', '列出今天的和已過期的任務，沒有就不通知'],
+  ['midday', '還沒做完的', '下午看一下今天做完幾件、還剩哪些'],
+  ['evening', '記一下今天', '今天還沒記的話提醒你，點開就是快速記錄'],
+  ['task', '任務時間到了', '只有填了「幾點」的任務才會提醒'],
+  ['ai', 'AI 回顧好了', 'AI 寫好週、月、季回顧時通知（早上 8 點到晚上 10 點）'],
+];
 
-// ===== 快速記錄頁上的「提醒我來寫」（20261224）：和上面的對話框讀寫同一份設定（晚上那則） =====
-export async function mountWriteReminder(box) {
+/**
+ * 通知設定（20261225）：五種通知的開關、時間、各自的測試。快速記錄頁和「提醒」視窗用同一份。
+ * 改了就存；推播由 Edge Function push-reminders 依 reminder_settings 送出。
+ */
+export async function mountReminderSettings(box) {
   let s;
   let sub;
   try { [s, sub] = await Promise.all([data.getReminderSettings(), currentSub()]); } catch (err) {
-    box.innerHTML = `<h2>提醒我來寫</h2><p class="warn">讀不到提醒設定：${esc(err.message)}</p>`;
+    box.innerHTML = `<h2>通知</h2><p class="warn">讀不到通知設定：${esc(err.message)}</p>`;
     return;
   }
-  s = s || { morning_on: true, morning_time: '08:30', evening_on: true, evening_time: '21:00' };
+  s = { ...data.REMINDER_DEFAULTS, ...s };
   const perm = supported() ? Notification.permission : 'unsupported';
   const on = Boolean(sub) && perm === 'granted';
   const status = perm === 'unsupported'
-    ? (isIOS() && !standalone() ? '現在是在瀏覽器裡。iPhone 要從主畫面的圖示打開才能收通知：按「分享 → 加入主畫面」，再從那個圖示進來。' : '這個瀏覽器不支援通知。')
+    ? (isIOS() && !standalone() ? '現在是在瀏覽器裡。iPhone 要從主畫面的圖示打開才能收通知：用 Safari 按「分享 → 加入主畫面」，再從那個圖示進來。' : '這個瀏覽器不支援通知。')
     : perm === 'denied' ? '這台裝置擋住了通知，要到系統設定的「通知」裡打開。'
-      : on ? '這台裝置已開啟通知。' : '這台裝置還沒開啟通知。';
+      : on ? '這台裝置已開啟通知。' : '這台裝置還沒開啟通知，下面的設定要開啟後才會送到這裡。';
+  const when = (k, label) => (k === 'ai' ? ''
+    : k === 'task' ? `<select data-rm="task_lead_min" aria-label="${label}：提前多久">${data.REMINDER_LEADS.map((n) => `<option value="${n}" ${n === s.task_lead_min ? 'selected' : ''}>${n} 分鐘前</option>`).join('')}</select>`
+      : `<input type="time" data-rm="${k}_time" value="${String(s[`${k}_time`]).slice(0, 5)}" aria-label="${label}：幾點">`);
   box.innerHTML = `
-    <div class="day-head"><h2>提醒我來寫</h2><span class="sub" id="wr-save" role="status"></span></div>
-    <div class="qk-remind">
-      <label class="check"><input type="checkbox" id="wr-on" ${s.evening_on ? 'checked' : ''}> 每天</label>
-      <input type="time" id="wr-time" value="${String(s.evening_time || '21:00').slice(0, 5)}" aria-label="每天提醒的時間">
-    </div>
+    <div class="day-head"><h2>通知</h2><span class="sub" data-rm-saved role="status"></span></div>
     <p class="${on ? 'sub' : 'warn'}">${status}</p>
-    ${perm === 'unsupported' || perm === 'denied' ? '' : `<div class="qk-chips">
-      ${on ? '<button type="button" class="chip-btn" data-wr="test">送一則測試</button><button type="button" class="chip-btn" data-wr="redo">收不到，重新開啟</button>'
+    ${perm === 'unsupported' || perm === 'denied' ? '' : `<div class="rm-actions">
+      ${on ? '<button type="button" class="btn-ghost" data-wr="redo">收不到，重新開啟</button><button type="button" class="btn-ghost" data-wr="off">這台裝置關閉通知</button>'
         : '<button type="button" class="btn-primary" data-wr="on">開啟通知</button>'}</div>`}
-    <p class="sub" id="wr-help" hidden>沒有跳出來的話：到 iPhone「設定 → 通知 → Why Am I Here?」看「允許通知」「鎖定畫面」「橫幅」有沒有打開，也看是不是開著專注模式。都對的話按「收不到，重新開啟」。</p>`;
-  const save = async () => {
-    const time = $('#wr-time', box).value;
-    if (!time) return;
-    try {
-      s = await data.saveReminderSettings({ ...s, evening_on: $('#wr-on', box).checked, evening_time: time });
-      $('#wr-save', box).textContent = '已儲存 ✓';
-    } catch (err) {
-      $('#wr-save', box).textContent = '';
-      $('#wr-on', box).checked = s.evening_on;
-      $('#wr-time', box).value = String(s.evening_time).slice(0, 5);
-      toast(err.message, true);
-    }
-  };
-  $('#wr-on', box).onchange = save;
-  $('#wr-time', box).onchange = save;
-  box.querySelectorAll('[data-wr]').forEach((b) => {
-    b.onclick = async () => {
-      b.disabled = true;
+    <ul class="rm-list">${ROWS.map(([k, label, desc]) => `
+      <li><label class="check"><input type="checkbox" data-rm="${k}_on" ${s[`${k}_on`] ? 'checked' : ''}> ${label}</label>
+        <span class="rm-when">${when(k, label)}${on ? `<button type="button" class="btn-ghost" data-test="${k}" aria-label="試一則：${label}">試一則</button>` : ''}</span>
+        <p class="sub">${desc}</p></li>`).join('')}</ul>
+    <p class="sub" data-rm-help hidden>沒有跳出來的話：到 iPhone「設定 → 通知 → Why Am I Here?」看「允許通知」「鎖定畫面」「橫幅」有沒有打開，也看是不是開著專注模式。都對的話按「收不到，重新開啟」。</p>`;
+  const saved = $('[data-rm-saved]', box);
+  box.querySelectorAll('[data-rm]').forEach((el) => {
+    el.onchange = async () => {
+      const k = el.dataset.rm;
       try {
-        if (b.dataset.wr === 'test') {
-          const { sent } = await data.callPush('test');
-          $('#wr-help', box).hidden = false;
-          toast(sent ? '已送出測試，看一下有沒有跳出來' : '沒有送出，請按「收不到，重新開啟」', !sent);
-        } else {
-          if (b.dataset.wr === 'redo') await disableOnThisDevice();
-          await enableOnThisDevice();
-          await data.saveReminderSettings(s); // 沒有設定列時建立
-          toast('這台裝置已開啟通知，送一則測試看看');
-          await mountWriteReminder(box);
-        }
-      } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+        s = { ...s, ...await data.saveReminderSettings({ [k]: el.type === 'checkbox' ? el.checked : el.value }) };
+        saved.textContent = '已儲存 ✓';
+      } catch (err) {
+        saved.textContent = '';
+        if (el.type === 'checkbox') el.checked = s[k]; else el.value = el.type === 'time' ? String(s[k]).slice(0, 5) : s[k];
+        toast(err.message, true);
+      }
     };
   });
+  const busy = (b, fn) => { b.onclick = async () => { b.disabled = true; try { await fn(); } catch (err) { toast(err.message, true); } finally { b.disabled = false; } }; };
+  box.querySelectorAll('[data-test]').forEach((b) => busy(b, async () => {
+    const { sent } = await data.callPush('test', b.dataset.test);
+    $('[data-rm-help]', box).hidden = false;
+    toast(sent ? '已送出測試，看一下有沒有跳出來' : '沒有送出，請按「收不到，重新開啟」', !sent);
+  }));
+  box.querySelectorAll('[data-wr]').forEach((b) => busy(b, async () => {
+    if (b.dataset.wr !== 'on') await disableOnThisDevice();
+    if (b.dataset.wr !== 'off') {
+      await enableOnThisDevice();
+      await data.saveReminderSettings({}); // 沒有設定列時建立，資料庫補預設值
+    }
+    toast(b.dataset.wr === 'off' ? '這台裝置已關閉通知' : '這台裝置已開啟通知，按「試一則」看看');
+    await mountReminderSettings(box);
+  }));
+}
+
+export function openRemindDialog() {
+  let dlg = $('#remind-dialog');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'remind-dialog'; document.body.append(dlg); }
+  dlg.innerHTML = `<div class="rm-form"><section data-rm-box><p class="sub">讀取中…</p></section>
+    <section><h3>Google 日曆提醒</h3>
+      <p class="sub">有開「寫入 Google 日曆」的話，Google 日曆 App 也會提醒：有排時間的提前 10 分鐘、只有到期日的在前一天晚上 9 點。兩邊都開，有排時間的任務會提醒兩次。</p></section>
+    <div class="dialog-actions"><button type="button" class="btn-primary" data-cancel>關閉</button></div></div>`;
+  $('[data-cancel]', dlg).onclick = () => dlg.close();
+  dlg.onclose = () => { const page = $('#qk-remind'); if (page) mountReminderSettings(page); }; // 快速記錄頁上那份跟著更新
+  dlg.showModal();
+  return mountReminderSettings($('[data-rm-box]', dlg));
 }

@@ -1,12 +1,12 @@
 // 快速記錄（20261224，使用者：「可以記的很多，但少了主動提醒、想直接跳出來就能寫，用最低限度的方式記」）。
 // 晚上的推播點開就是這一頁。不另存：心情／能量、一句話＝daily_reviews（同好時光日誌），習慣＝habit_logs，
 // 保健食品＝supplement_logs，飲食＝meal_logs，全部用原本的存檔函式。
-import * as data from '../data.js?v=202612240159';
-import { state } from '../store.js?v=202612240159';
-import { $, esc, toast } from '../ui.js?v=202612240159';
-import { today, addDays, formatShort } from '../dates.js?v=202612240159';
-import { toggleHabitDay } from './habits.js?v=202612240159';
-import { mountWriteReminder } from './reminders.js?v=202612240159';
+import * as data from '../data.js?v=202612251446';
+import { state } from '../store.js?v=202612251446';
+import { $, esc, toast } from '../ui.js?v=202612251446';
+import { today, addDays, formatShort } from '../dates.js?v=202612251446';
+import { toggleHabitDay } from './habits.js?v=202612251446';
+import { mountReminderSettings } from './reminders.js?v=202612251446';
 
 const SAVE_DELAY = 800;
 // [欄位, 按鈕文字, 問句]；欄位就是好時光日誌的那幾格
@@ -251,6 +251,6 @@ export function mountQuick(main) {
   };
 
   load();
-  mountWriteReminder($('#qk-remind', root));
+  mountReminderSettings($('#qk-remind', root));
   return function render() { if (root.isConnected) paintHabits(); };
 }
